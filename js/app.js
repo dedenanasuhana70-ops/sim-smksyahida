@@ -81,7 +81,7 @@ function renderDashboardHome(container) {
     </div>
     <div class="alert alert-success border-0 shadow-sm">
       <i class="bi bi-check-circle-fill me-2"></i>
-      <strong>Tahap 2 Aktif:</strong> Menu <strong>Master Data</strong> (Profil Sekolah & GPS, Data GTK, Data Siswa, Referensi Akademik, serta Import/Export Excel & Cetak A4) sudah siap digunakan.
+      <strong>Tahap 2 Aktif:</strong> Menu <strong>Master Data</strong> (Profil Sekolah & Unggah Logo, GPS, Data GTK, Data Siswa, Referensi Akademik, serta Import/Export Excel & Cetak A4) sudah siap digunakan.
     </div>
   `;
 }
@@ -124,16 +124,20 @@ function navigateTo(menuKey) {
 
 function renderAppShell() {
   const u = AuthState.user;
+  const p = AuthState.profilSekolah || {};
   const visibleMenus = MENU_CONFIG.filter(m => hasPermission(m.key, 'view'));
+  const logoHtml = p.logo_url
+    ? `<img src="${escapeHTML(p.logo_url)}" alt="Logo" style="width:40px;height:40px;object-fit:contain;border-radius:10px;background:#fff;padding:3px;">`
+    : `<div class="brand-badge">SS</div>`;
 
   document.getElementById('app').innerHTML = `
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
-          <div class="brand-badge">SS</div>
+          <div id="sidebarBrandLogo" style="flex-shrink:0;">${logoHtml}</div>
           <div class="lh-sm">
-            <div class="fw-bold text-white small">SMK SYAHIDA</div>
+            <div class="fw-bold text-white small">${escapeHTML(p.nama_sekolah || 'SMK SYAHIDA')}</div>
             <div class="text-warning" style="font-size:11px;">SIK & Presensi Terpadu</div>
           </div>
         </div>
@@ -159,7 +163,7 @@ function renderAppShell() {
             <button class="btn btn-outline-success btn-sm d-lg-none" id="btnToggleSidebar">
               <i class="bi bi-list fs-5"></i>
             </button>
-            <span class="fw-bold text-success d-none d-sm-inline">SIK & Presensi SMK Syahida</span>
+            <span class="fw-bold text-success d-none d-sm-inline">${escapeHTML(p.nama_sekolah || 'SMK Syahida')}</span>
           </div>
           <div class="d-flex align-items-center gap-2">
             <span class="badge badge-role">${escapeHTML(u.role)}</span>
