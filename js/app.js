@@ -1,6 +1,7 @@
 import { AuthState, hasPermission, loginUser, restoreSession, logoutUser } from './auth.js';
 import { escapeHTML } from './utils.js';
 import { renderManajemenUser, renderRBACMatrix, renderProfilSaya } from './modules/users.js';
+import { renderMasterData } from './modules/master.js';
 
 const MENU_CONFIG = [
   { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
@@ -80,7 +81,7 @@ function renderDashboardHome(container) {
     </div>
     <div class="alert alert-success border-0 shadow-sm">
       <i class="bi bi-check-circle-fill me-2"></i>
-      <strong>Tahap 1 Aktif:</strong> Fondasi Backend GAS, Database 21 Sheet, Autentikasi SHA-256, Manajemen Pengguna, dan Matriks RBAC telah siap digunakan.
+      <strong>Tahap 2 Aktif:</strong> Menu <strong>Master Data</strong> (Profil Sekolah & GPS, Data GTK, Data Siswa, Referensi Akademik, serta Import/Export Excel & Cetak A4) sudah siap digunakan.
     </div>
   `;
 }
@@ -91,13 +92,15 @@ function navigateTo(menuKey) {
     el.classList.toggle('active', el.dataset.menu === menuKey);
   });
 
-  // Tutup sidebar di mobile
   document.getElementById('sidebar')?.classList.remove('show');
   document.getElementById('sidebarOverlay')?.classList.remove('show');
 
   switch (menuKey) {
     case 'dashboard':
       renderDashboardHome(view);
+      break;
+    case 'master_data':
+      renderMasterData(view);
       break;
     case 'manajemen_user':
       renderManajemenUser(view);
