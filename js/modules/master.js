@@ -11,6 +11,54 @@ let masterCache = {
 
 let activeTab = 'profil';
 
+function compressLogoToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = evt => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+      img.onload = () => {
+        const tryEncode = (maxDim, mime, quality) => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          return canvas.toDataURL(mime, quality);
+        };
+
+        // Prioritaskan PNG agar latar transparan logo tetap terjaga & muat di sel Google Sheets
+        let dataUrl = tryEncode(180, 'image/png');
+        if (dataUrl.length > 45000) {
+          dataUrl = tryEncode(140, 'image/png');
+        }
+        if (dataUrl.length > 45000) {
+          dataUrl = tryEncode(160, 'image/webp', 0.85);
+        }
+        if (dataUrl.length > 45000) {
+          dataUrl = tryEncode(150, 'image/jpeg', 0.8);
+        }
+        resolve(dataUrl);
+      };
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function renderMasterData(container) {
   if (!hasPermission('master_data', 'view')) {
     container.innerHTML = `<div class="alert alert-danger">Anda tidak memiliki akses ke menu Master Data.</div>`;
@@ -80,6 +128,7 @@ export async function renderMasterData(container) {
 function renderTabProfil(el, parentContainer) {
   const p = masterCache.profil_sekolah || {};
   const canEdit = hasPermission('master_data', 'edit');
+  const currentLogo = p.logo_url || '';
 
   el.innerHTML = `
     <div class="card card-emerald">
@@ -107,13 +156,31 @@ function renderTabProfil(el, parentContainer) {
               <label class="form-label small fw-bold">No. Telepon</label>
               <input type="text" class="form-control" name="telp" value="${escapeHTML(p.telp || '')}" ${!canEdit ? 'disabled' : ''}>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-5">
               <label class="form-label small fw-bold">Email Sekolah</label>
               <input type="email" class="form-control" name="email" value="${escapeHTML(p.email || '')}" ${!canEdit ? 'disabled' : ''}>
             </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-bold">URL Logo Sekolah (PNG/JPG untuk Kop Surat)</label>
-              <input type="url" class="form-control" name="logo_url" value="${escapeHTML(p.logo_url || '')}" placeholder="https://..." ${!canEdit ? 'disabled' : ''}>
+            <div class="col-md-7">
+              <label class="form-label small fw-bold">Logo Sekolah (Unggah File PNG / JPG / WebP)</label>
+              <div class="d-flex align-items-center gap-3 p-2 border rounded bg-light">
+                <div id="logoPreviewBox" class="d-flex align-items-center justify-content-center bg-white border rounded" style="width:64px;height:64px;flex-shrink:0;overflow:hidden;">
+                  ${currentLogo
+                    ? `<img src="${escapeHTML(currentLogo)}" alt="Logo Sekolah" style="max-width:100%;max-height:100%;object-fit:contain;">`
+                    : `<i class="bi bi-image text-muted fs-3"></i>`}
+                </div>
+                <div class="flex-grow-1">
+                  <input type="hidden" name="logo_url" id="inpLogoData" value="${escapeHTML(currentLogo)}">
+                  ${canEdit ? `
+                    <input type="file" class="form-control form-control-sm mb-1" id="inpLogoFile" accept="image/png,image/jpeg,image/webp">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <small class="text-muted" style="font-size:11px;">Otomatis dioptimalkan untuk Kop Surat A4.</small>
+                      <button type="button" class="btn btn-link btn-sm text-danger p-0 text-decoration-none ${!currentLogo ? 'd-none' : ''}" id="btnClearLogo">
+                        <i class="bi bi-trash me-1"></i>Hapus Logo
+                      </button>
+                    </div>
+                  ` : `<small class="text-muted">Logo sekolah untuk Kop Surat</small>`}
+                </div>
+              </div>
             </div>
             <div class="col-12">
               <label class="form-label small fw-bold">Alamat Lengkap Sekolah</label>
@@ -174,6 +241,34 @@ function renderTabProfil(el, parentContainer) {
     </div>
   `;
 
+  document.getElementById('inpLogoFile')?.addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      Swal.fire('Format Salah', 'Pilih file gambar PNG, JPG, atau WebP.', 'warning');
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      const dataUrl = await compressLogoToDataURL(file);
+      document.getElementById('inpLogoData').value = dataUrl;
+      document.getElementById('logoPreviewBox').innerHTML =
+        `<img src="${dataUrl}" alt="Logo Sekolah" style="max-width:100%;max-height:100%;object-fit:contain;">`;
+      document.getElementById('btnClearLogo')?.classList.remove('d-none');
+    } catch (err) {
+      Swal.fire('Gagal Memproses Gambar', err.message, 'error');
+    }
+  });
+
+  document.getElementById('btnClearLogo')?.addEventListener('click', () => {
+    document.getElementById('inpLogoData').value = '';
+    const fileInp = document.getElementById('inpLogoFile');
+    if (fileInp) fileInp.value = '';
+    document.getElementById('logoPreviewBox').innerHTML = `<i class="bi bi-image text-muted fs-3"></i>`;
+    document.getElementById('btnClearLogo')?.classList.add('d-none');
+  });
+
   document.getElementById('btnGetGPS')?.addEventListener('click', () => {
     if (!navigator.geolocation) {
       Swal.fire('Tidak Didukung', 'Browser Anda tidak mendukung GPS.', 'warning');
@@ -202,6 +297,13 @@ function renderTabProfil(el, parentContainer) {
     const res = await apiCall('save_profil_sekolah', payload, true);
     if (res?.success) {
       AuthState.profilSekolah = res.data.profil_sekolah;
+      const brandContainer = document.getElementById('sidebarBrandLogo');
+      if (brandContainer) {
+        const newLogo = AuthState.profilSekolah.logo_url;
+        brandContainer.innerHTML = newLogo
+          ? `<img src="${escapeHTML(newLogo)}" alt="Logo" style="width:40px;height:40px;object-fit:contain;border-radius:10px;background:#fff;padding:3px;">`
+          : `<div class="brand-badge">SS</div>`;
+      }
       Swal.fire('Tersimpan', res.message, 'success');
       renderMasterData(parentContainer);
     } else {
