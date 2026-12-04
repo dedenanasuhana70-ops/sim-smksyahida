@@ -11,16 +11,20 @@ export async function apiCall(action, payload = {}, showLoading = false) {
     });
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
   try {
     const response = await fetch(CONFIG.API_URL, {
       method: 'POST',
       headers: {
-        // Menggunakan text/plain agar bebas dari CORS preflight OPTIONS di GAS
         'Content-Type': 'text/plain;charset=utf-8'
       },
-      body: JSON.stringify({ action, token, payload })
+      body: JSON.stringify({ action, token, payload }),
+      signal: controller.signal
     });
 
+    clearTimeout(timeoutId);
     const result = await response.json();
 
     if (showLoading) Swal.close();
@@ -35,8 +39,14 @@ export async function apiCall(action, payload = {}, showLoading = false) {
 
     return result;
   } catch (error) {
+    clearTimeout(timeoutId);
     if (showLoading) Swal.close();
-    Swal.fire('Koneksi Gagal', 'Tidak dapat terhubung ke server GAS. Periksa URL API atau koneksi internet.', 'error');
-    return { success: false, message: error.message };
+    const msg = error.name === 'AbortError'
+      ? 'Waktu koneksi habis (timeout). Silakan muat ulang halaman.'
+      : 'Tidak dapat terhubung ke server GAS. Periksa URL API atau koneksi internet.';
+    if (action !== 'get_session') {
+      Swal.fire('Koneksi Gagal', msg, 'error');
+    }
+    return { success: false, message: msg };
   }
 }
