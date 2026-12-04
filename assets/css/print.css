@@ -1,0 +1,85 @@
+/* Layout Cetak A4 Profesional dengan Kop Surat Dinamis */
+#print-area {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 1.5cm 1.5cm 1.5cm 1.5cm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #print-area,
+  #print-area * {
+    visibility: visible !important;
+  }
+
+  #print-area {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff;
+    color: #000;
+    font-family: 'Times New Roman', serif;
+    font-size: 11pt;
+  }
+
+  .kop-surat {
+    display: flex;
+    align-items: center;
+    border-bottom: 3px double #000;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+  }
+
+  .kop-surat img {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+    margin-right: 14px;
+  }
+
+  .kop-text {
+    flex: 1;
+    text-align: center;
+  }
+
+  .kop-text h4, .kop-text h3, .kop-text p {
+    margin: 0;
+    line-height: 1.25;
+  }
+
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+
+  .print-table th, .print-table td {
+    border: 1px solid #000;
+    padding: 5px 7px;
+    font-size: 10pt;
+  }
+
+  .ttd-blok {
+    margin-top: 32px;
+    display: flex;
+    justify-content: space-between;
+    page-break-inside: avoid;
+  }
+
+  .ttd-col {
+    width: 42%;
+    text-align: center;
+  }
+
+  .ttd-space {
+    height: 64px;
+  }
+}
