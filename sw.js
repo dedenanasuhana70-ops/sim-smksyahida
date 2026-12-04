@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sik-syahida-v2';
+const CACHE_NAME = 'sik-syahida-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const ASSETS_TO_CACHE = [
   './js/utils.js',
   './js/app.js',
   './js/modules/users.js',
-  './js/modules/master.js'
+  './js/modules/master.js',
+  './js/modules/presensi.js'
 ];
 
 self.addEventListener('install', event => {
