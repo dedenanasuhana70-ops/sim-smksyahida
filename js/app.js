@@ -1,0 +1,206 @@
+import { AuthState, hasPermission, loginUser, restoreSession, logoutUser } from './auth.js';
+import { escapeHTML } from './utils.js';
+import { renderManajemenUser, renderRBACMatrix, renderProfilSaya } from './modules/users.js';
+
+const MENU_CONFIG = [
+  { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
+  { key: 'presensi_gtk', label: 'Presensi Pegawai', icon: 'bi-geo-alt-fill' },
+  { key: 'akademik', label: 'Tugas Harian Guru', icon: 'bi-journal-bookmark-fill' },
+  { key: 'piket', label: 'Petugas Piket', icon: 'bi-clipboard-check-fill' },
+  { key: 'kesiswaan', label: 'Kesiswaan & BK', icon: 'bi-award-fill' },
+  { key: 'administrasi', label: 'Administrasi Sekolah', icon: 'bi-folder-fill' },
+  { key: 'keuangan', label: 'Keuangan (SIK)', icon: 'bi-cash-stack' },
+  { key: 'master_data', label: 'Master Data', icon: 'bi-database-fill' },
+  { key: 'manajemen_user', label: 'Manajemen Pengguna', icon: 'bi-people-fill' },
+  { key: 'rbac', label: 'Hak Akses & Role', icon: 'bi-shield-lock-fill' }
+];
+
+function registerPWA() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+function renderLoginView() {
+  document.getElementById('app').innerHTML = `
+    <div class="login-wrapper">
+      <div class="card login-card">
+        <div class="login-header">
+          <div class="fs-1 mb-1"><i class="bi bi-mortarboard-fill text-warning"></i></div>
+          <h5 class="fw-bold mb-0">SIK & PRESENSI TERINTEGRASI</h5>
+          <small class="text-warning fw-semibold">SMK SYAHIDA</small>
+        </div>
+        <div class="card-body p-4">
+          <form id="loginForm">
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Username</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                <input type="text" id="loginUser" class="form-control" placeholder="Masukkan username" required>
+              </div>
+            </div>
+            <div class="mb-4">
+              <label class="form-label fw-semibold small">Password</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                <input type="password" id="loginPass" class="form-control" placeholder="Masukkan password" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-emerald w-100 py-2 fw-bold">
+              <i class="bi bi-box-arrow-in-right me-1"></i>MASUK APLIKASI
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value;
+    const res = await loginUser(u, p);
+    if (res?.success) {
+      renderAppShell();
+    } else {
+      Swal.fire('Login Gagal', res?.message || 'Periksa kredensial Anda.', 'error');
+    }
+  });
+}
+
+function renderDashboardHome(container) {
+  const u = AuthState.user;
+  const p = AuthState.profilSekolah;
+  container.innerHTML = `
+    <div class="card card-emerald bg-success text-white mb-4" style="background: linear-gradient(135deg,#064e3b,#047857) !important;">
+      <div class="card-body p-4">
+        <h4 class="fw-bold mb-1">Selamat Datang, ${escapeHTML(u.nama_lengkap)}</h4>
+        <p class="mb-0 opacity-75">Role Aktif: <strong>${escapeHTML(u.role)}</strong> | ${escapeHTML(p.nama_sekolah || 'SMK Syahida')} (TA ${escapeHTML(p.tahun_ajaran_aktif || '-')})</p>
+      </div>
+    </div>
+    <div class="alert alert-success border-0 shadow-sm">
+      <i class="bi bi-check-circle-fill me-2"></i>
+      <strong>Tahap 1 Aktif:</strong> Fondasi Backend GAS, Database 21 Sheet, Autentikasi SHA-256, Manajemen Pengguna, dan Matriks RBAC telah siap digunakan.
+    </div>
+  `;
+}
+
+function navigateTo(menuKey) {
+  const view = document.getElementById('viewContainer');
+  document.querySelectorAll('#sidebarNav .nav-link').forEach(el => {
+    el.classList.toggle('active', el.dataset.menu === menuKey);
+  });
+
+  // Tutup sidebar di mobile
+  document.getElementById('sidebar')?.classList.remove('show');
+  document.getElementById('sidebarOverlay')?.classList.remove('show');
+
+  switch (menuKey) {
+    case 'dashboard':
+      renderDashboardHome(view);
+      break;
+    case 'manajemen_user':
+      renderManajemenUser(view);
+      break;
+    case 'rbac':
+      renderRBACMatrix(view);
+      break;
+    case 'profil':
+      renderProfilSaya(view);
+      break;
+    default:
+      view.innerHTML = `
+        <div class="card card-emerald p-4 text-center">
+          <i class="bi bi-tools fs-1 text-warning mb-2"></i>
+          <h5 class="fw-bold">Modul "${escapeHTML(menuKey)}"</h5>
+          <p class="text-muted mb-0">Modul ini akan dibangun pada tahap pengembangan berikutnya.</p>
+        </div>
+      `;
+  }
+}
+
+function renderAppShell() {
+  const u = AuthState.user;
+  const visibleMenus = MENU_CONFIG.filter(m => hasPermission(m.key, 'view'));
+
+  document.getElementById('app').innerHTML = `
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-badge">SS</div>
+          <div class="lh-sm">
+            <div class="fw-bold text-white small">SMK SYAHIDA</div>
+            <div class="text-warning" style="font-size:11px;">SIK & Presensi Terpadu</div>
+          </div>
+        </div>
+        <nav class="sidebar-nav" id="sidebarNav">
+          ${visibleMenus.map(m => `
+            <a href="#" class="nav-link" data-menu="${m.key}">
+              <i class="bi ${m.icon}"></i><span>${m.label}</span>
+            </a>
+          `).join('')}
+          <hr class="border-light opacity-25 my-2">
+          <a href="#" class="nav-link" data-menu="profil">
+            <i class="bi bi-person-gear"></i><span>Profil & Password</span>
+          </a>
+          <a href="#" class="nav-link text-warning" id="btnLogout">
+            <i class="bi bi-box-arrow-left"></i><span>Keluar</span>
+          </a>
+        </nav>
+      </aside>
+
+      <div class="main-content">
+        <header class="topbar">
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-success btn-sm d-lg-none" id="btnToggleSidebar">
+              <i class="bi bi-list fs-5"></i>
+            </button>
+            <span class="fw-bold text-success d-none d-sm-inline">SIK & Presensi SMK Syahida</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge badge-role">${escapeHTML(u.role)}</span>
+            <span class="small fw-semibold d-none d-md-inline">${escapeHTML(u.nama_lengkap)}</span>
+          </div>
+        </header>
+
+        <main class="p-3 p-md-4" id="viewContainer"></main>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('show');
+    document.getElementById('sidebarOverlay').classList.toggle('show');
+  });
+  document.getElementById('sidebarOverlay').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.remove('show');
+    document.getElementById('sidebarOverlay').classList.remove('show');
+  });
+
+  document.querySelectorAll('#sidebarNav .nav-link[data-menu]').forEach(link => {
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      navigateTo(link.dataset.menu);
+    });
+  });
+
+  document.getElementById('btnLogout').addEventListener('click', e => {
+    e.preventDefault();
+    logoutUser();
+  });
+
+  navigateTo('dashboard');
+}
+
+async function init() {
+  registerPWA();
+  const isLoggedIn = await restoreSession();
+  if (isLoggedIn) {
+    renderAppShell();
+  } else {
+    renderLoginView();
+  }
+}
+
+init();
