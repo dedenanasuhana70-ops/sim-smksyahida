@@ -757,7 +757,7 @@ function renderTabPengeluaran(el, parentContainer) {
   });
 }
 
-// ==================== TAB 3: TAGIHAN SISWA ====================
+// ==================== TAB 3: TAGIHAN SISWA (MASSAL & EDIT KERINGANAN) ====================
 
 function renderTabTagihan(el, parentContainer) {
   const { tagihan_list, kelas_list, pos_list, siswa_list, tahun_ajaran_aktif, akses } = sikState;
@@ -842,7 +842,8 @@ function renderTabTagihan(el, parentContainer) {
           <td><span class="badge ${badgeSt}">${escapeHTML(t.status)}</span></td>
           <td class="text-end text-nowrap">
             ${akses.can_create && t.status !== 'Lunas' ? `<button class="btn btn-sm btn-emerald me-1 btn-bayar-tgh" data-id="${t.id_tagihan}" title="Bayar Tagihan"><i class="bi bi-cash"></i> Bayar</button>` : ''}
-            ${akses.can_delete && t.terbayar === 0 ? `<button class="btn btn-sm btn-outline-danger btn-del-tgh" data-id="${t.id_tagihan}"><i class="bi bi-trash"></i></button>` : ''}
+            ${akses.can_edit ? `<button class="btn btn-sm btn-outline-success me-1 btn-edit-tgh" data-id="${t.id_tagihan}" title="Edit Nominal / Keringanan Siswa"><i class="bi bi-pencil"></i></button>` : ''}
+            ${akses.can_delete && t.terbayar === 0 ? `<button class="btn btn-sm btn-outline-danger btn-del-tgh" data-id="${t.id_tagihan}" title="Hapus Tagihan"><i class="bi bi-trash"></i></button>` : ''}
           </td>
         </tr>
       `;
@@ -852,6 +853,13 @@ function renderTabTagihan(el, parentContainer) {
       btn.addEventListener('click', () => {
         const item = tagihan_list.find(x => x.id_tagihan === btn.dataset.id);
         if (item) openPemasukanModal(item, parentContainer);
+      });
+    });
+
+    tbody.querySelectorAll('.btn-edit-tgh').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = tagihan_list.find(x => x.id_tagihan === btn.dataset.id);
+        if (item) openEditTagihanModal(item, parentContainer);
       });
     });
 
@@ -1002,6 +1010,107 @@ function renderTabTagihan(el, parentContainer) {
       </table>
     `;
     printDocumentA4('REKAPITULASI ADMINISTRASI KEUANGAN & TAGIHAN SISWA', table, 'Mengetahui,\nKepala Sekolah', 'Bendahara Sekolah');
+  });
+}
+
+function openEditTagihanModal(item, parentContainer) {
+  const nominalAwal = Number(item.nominal_tagihan || 0);
+  const terbayar = Number(item.terbayar || 0);
+
+  Swal.fire({
+    title: 'Edit Tagihan / Keringanan Siswa',
+    width: 560,
+    html: `
+      <div class="text-start">
+        <div class="p-2 rounded bg-light border small mb-3">
+          <div><strong>Siswa:</strong> ${escapeHTML(item.nama_siswa)} (${escapeHTML(item.kelas)}) — NIS: ${escapeHTML(item.nis)}</div>
+          <div><strong>Pos Tagihan:</strong> ${escapeHTML(item.nama_pos)}</div>
+          <div><strong>Nominal Semula:</strong> ${formatRupiah(nominalAwal)} | <strong>Sudah Terbayar:</strong> <span class="text-success fw-bold">${formatRupiah(terbayar)}</span></div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-bold">Tahun Ajaran</label>
+            <input id="edt_tgh_ta" class="form-control" value="${escapeHTML(item.tahun_ajaran)}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">Periode / Bulan *</label>
+            <input id="edt_tgh_periode" class="form-control" value="${escapeHTML(item.periode)}">
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-primary">Potongan / Keringanan (Rp)</label>
+            <input type="number" id="edt_tgh_diskon" class="form-control" min="0" max="${nominalAwal}" value="0" placeholder="0">
+            <small class="text-muted" style="font-size:11px;">Isi potongan untuk menghitung otomatis</small>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">Nominal Tagihan Akhir (Rp) *</label>
+            <input type="number" id="edt_tgh_nom" class="form-control fw-bold" min="${terbayar}" value="${nominalAwal}">
+            <small class="text-muted" style="font-size:11px;">Isi 0 jika bebas biaya (100%)</small>
+          </div>
+        </div>
+
+        <div id="edtTghPreview" class="alert alert-success py-2 small mb-0"></div>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Simpan Perubahan',
+    confirmButtonColor: '#047857',
+    didOpen: () => {
+      const diskonEl = document.getElementById('edt_tgh_diskon');
+      const nomEl = document.getElementById('edt_tgh_nom');
+      const prevEl = document.getElementById('edtTghPreview');
+
+      const updatePreview = () => {
+        const nomAkhir = Math.max(0, Number(nomEl.value || 0));
+        const sisaBaru = Math.max(0, nomAkhir - terbayar);
+        const statusBaru = sisaBaru <= 0 ? 'Lunas' : (terbayar > 0 ? 'Cicilan' : 'Belum Lunas');
+        prevEl.innerHTML = `Sisa Tagihan Baru: <strong>${formatRupiah(sisaBaru)}</strong> — Status: <strong>${statusBaru}</strong>`;
+      };
+
+      updatePreview();
+
+      diskonEl.addEventListener('input', () => {
+        const pot = Math.max(0, Number(diskonEl.value || 0));
+        nomEl.value = Math.max(terbayar, nominalAwal - pot);
+        updatePreview();
+      });
+
+      nomEl.addEventListener('input', () => {
+        const nomAkhir = Math.max(0, Number(nomEl.value || 0));
+        diskonEl.value = Math.max(0, nominalAwal - nomAkhir);
+        updatePreview();
+      });
+    },
+    preConfirm: () => {
+      const nomAkhir = Number(document.getElementById('edt_tgh_nom').value);
+      if (isNaN(nomAkhir) || nomAkhir < 0) {
+        Swal.showValidationMessage('Nominal tagihan tidak valid.');
+        return false;
+      }
+      if (nomAkhir < terbayar) {
+        Swal.showValidationMessage(`Nominal tagihan tidak boleh kurang dari jumlah yang sudah terbayar (${formatRupiah(terbayar)}).`);
+        return false;
+      }
+      return {
+        id_tagihan: item.id_tagihan,
+        tahun_ajaran: document.getElementById('edt_tgh_ta').value.trim(),
+        periode: document.getElementById('edt_tgh_periode').value.trim(),
+        nominal_tagihan: nomAkhir
+      };
+    }
+  }).then(async res => {
+    if (res.isConfirmed && res.value) {
+      const save = await apiCall('update_tagihan', res.value, true);
+      if (save?.success) {
+        Swal.fire('Berhasil', save.message, 'success');
+        renderKeuanganSIK(parentContainer);
+      } else {
+        Swal.fire('Gagal', save?.message || 'Error', 'error');
+      }
+    }
   });
 }
 
