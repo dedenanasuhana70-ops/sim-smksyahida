@@ -6,6 +6,8 @@ import { renderPresensiGTK } from './modules/presensi.js';
 import { renderAkademikGuru } from './modules/akademik.js';
 import { renderPetugasPiket } from './modules/piket.js';
 import { renderKesiswaanBK } from './modules/kesiswaan.js';
+import { renderAdministrasiSekolah } from './modules/administrasi.js';
+import { renderKeuanganSIK } from './modules/keuangan.js';
 
 const MENU_CONFIG = [
   { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
@@ -85,7 +87,7 @@ function renderDashboardHome(container) {
     </div>
     <div class="alert alert-success border-0 shadow-sm">
       <i class="bi bi-check-circle-fill me-2"></i>
-      <strong>Tahap 5 Aktif:</strong> Menu <strong>Petugas Piket</strong> (Laporan Piket & Gate-Pass Keluar/Masuk) serta <strong>Kesiswaan & BK</strong> (Poin Pelanggaran/Prestasi, Rekap Poin & Layanan Konseling BK) sudah siap digunakan.
+      <strong>Tahap 6 Aktif:</strong> Seluruh modul operasional (<strong>Administrasi Sekolah</strong> & <strong>Keuangan SIK SMK Syahida</strong> lengkap dengan alur persetujuan Kepala Sekolah) sudah siap digunakan.
     </div>
   `;
 }
@@ -115,6 +117,12 @@ function navigateTo(menuKey) {
     case 'kesiswaan':
       renderKesiswaanBK(view);
       break;
+    case 'administrasi':
+      renderAdministrasiSekolah(view);
+      break;
+    case 'keuangan':
+      renderKeuanganSIK(view);
+      break;
     case 'master_data':
       renderMasterData(view);
       break;
@@ -132,7 +140,7 @@ function navigateTo(menuKey) {
         <div class="card card-emerald p-4 text-center">
           <i class="bi bi-tools fs-1 text-warning mb-2"></i>
           <h5 class="fw-bold">Modul "${escapeHTML(menuKey)}"</h5>
-          <p class="text-muted mb-0">Modul ini akan dibangun pada tahap pengembangan berikutnya.</p>
+          <p class="text-muted mb-0">Modul tidak ditemukan.</p>
         </div>
       `;
   }
