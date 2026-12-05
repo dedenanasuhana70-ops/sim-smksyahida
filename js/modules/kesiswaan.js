@@ -4,6 +4,7 @@ import { escapeHTML, printDocumentA4 } from '../utils.js';
 
 let kesiswaanState = {
   today_date: '',
+  master_pelanggaran: [],
   poin_list: [],
   rekap_poin: [],
   bk_list: [],
@@ -33,7 +34,7 @@ export async function renderKesiswaanBK(container) {
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
       <div>
         <h4 class="fw-bold text-success mb-0"><i class="bi bi-award-fill me-2"></i>Kesiswaan & Bimbingan Konseling (BK)</h4>
-        <small class="text-muted">Poin Pelanggaran & Prestasi Peserta Didik, Rekap Pembinaan & Layanan Konseling BK</small>
+        <small class="text-muted">Pedoman Tata Tertib & Poin, Catatan Pelanggaran/Prestasi, Rekap Poin & Layanan BK</small>
       </div>
       <select id="filterKelasKesiswaan" class="form-select form-select-sm w-auto">
         <option value="">Semua Kelas</option>
@@ -57,6 +58,11 @@ export async function renderKesiswaanBK(container) {
           <i class="bi bi-chat-heart me-1"></i>Layanan BK (${kesiswaanState.bk_list.length})
         </button>
       </li>
+      <li class="nav-item">
+        <button class="nav-link ${activeTab === 'pedoman' ? 'active bg-success' : 'text-success bg-white border'}" data-tab="pedoman">
+          <i class="bi bi-book-half me-1"></i>Master Pelanggaran (${kesiswaanState.master_pelanggaran.length})
+        </button>
+      </li>
     </ul>
 
     <div id="kesiswaanTabBody"></div>
@@ -78,12 +84,13 @@ export async function renderKesiswaanBK(container) {
   if (activeTab === 'poin') renderTabPoinSiswa(bodyEl, container);
   else if (activeTab === 'rekap') renderTabRekapPoin(bodyEl);
   else if (activeTab === 'bk') renderTabLayananBK(bodyEl, container);
+  else if (activeTab === 'pedoman') renderTabMasterPelanggaran(bodyEl, container);
 }
 
 // ==================== TAB 1: CATATAN POIN PELANGGARAN & PRESTASI ====================
 
 function renderTabPoinSiswa(el, parentContainer) {
-  const { poin_list, siswa_list, today_date } = kesiswaanState;
+  const { poin_list, siswa_list, master_pelanggaran, today_date } = kesiswaanState;
   const canCreate = hasPermission('kesiswaan', 'create');
   const canEdit = hasPermission('kesiswaan', 'edit');
   const canDelete = hasPermission('kesiswaan', 'delete');
@@ -200,9 +207,11 @@ function renderTabPoinSiswa(el, parentContainer) {
   };
 
   const openPoinModal = (editItem = null) => {
+    const activeRules = master_pelanggaran.filter(r => r.status_aktif === 'AKTIF');
+
     Swal.fire({
       title: editItem ? 'Edit Catatan Poin Siswa' : 'Catat Poin Pelanggaran / Prestasi',
-      width: 620,
+      width: 650,
       html: `
         <div class="text-start">
           <div class="row g-2 mb-2">
@@ -225,10 +234,16 @@ function renderTabPoinSiswa(el, parentContainer) {
               ${siswa_list.map(s => `<option value="${s.id_siswa}" data-nis="${escapeHTML(s.nis)}" data-nama="${escapeHTML(s.nama_lengkap)}" data-kelas="${escapeHTML(s.kelas)}" ${editItem?.id_siswa === s.id_siswa ? 'selected' : ''}>${escapeHTML(s.kelas)} - ${escapeHTML(s.nama_lengkap)} (${escapeHTML(s.nis)})</option>`).join('')}
             </select>
           </div>
+          <div class="mb-2 p-2 rounded bg-light border">
+            <label class="form-label small fw-bold text-success mb-1"><i class="bi bi-book me-1"></i>Pilih dari Pedoman Tata Tertib (Opsional - Isi Otomatis)</label>
+            <select id="pn_pedoman" class="form-select form-select-sm">
+              <option value="">-- Pilih Pedoman atau Ketik Manual di Bawah --</option>
+            </select>
+          </div>
           <div class="row g-2 mb-2">
             <div class="col-8">
               <label class="form-label small fw-bold">Jenis Pelanggaran / Prestasi *</label>
-              <input type="text" id="pn_jenis" class="form-control" placeholder="Contoh: Terlambat >15 menit / Juara 1 LKS" value="${escapeHTML(editItem?.jenis_item || '')}">
+              <input type="text" id="pn_jenis" class="form-control" placeholder="Otomatis terisi dari pedoman atau ketik manual" value="${escapeHTML(editItem?.jenis_item || '')}">
             </div>
             <div class="col-4">
               <label class="form-label small fw-bold">Bobot Poin *</label>
@@ -248,6 +263,33 @@ function renderTabPoinSiswa(el, parentContainer) {
       showCancelButton: true,
       confirmButtonText: 'Simpan',
       confirmButtonColor: '#047857',
+      didOpen: () => {
+        const katSelect = document.getElementById('pn_kat');
+        const pedomanSelect = document.getElementById('pn_pedoman');
+
+        const populatePedomanOptions = () => {
+          const kat = katSelect.value;
+          const filteredRules = activeRules.filter(r => r.kategori === kat);
+          pedomanSelect.innerHTML = `<option value="">-- Pilih Pedoman (${filteredRules.length} item tersedia) --</option>` +
+            filteredRules.map(r =>
+              `<option value="${r.id_aturan}">[${escapeHTML(r.kode)}] ${escapeHTML(r.uraian_aturan)} (${r.poin} poin)</option>`
+            ).join('');
+        };
+
+        populatePedomanOptions();
+        katSelect.addEventListener('change', populatePedomanOptions);
+
+        pedomanSelect.addEventListener('change', () => {
+          const chosen = activeRules.find(r => r.id_aturan === pedomanSelect.value);
+          if (chosen) {
+            document.getElementById('pn_jenis').value = chosen.uraian_aturan;
+            document.getElementById('pn_poin').value = chosen.poin;
+            if (chosen.tindak_lanjut_pedoman && chosen.tindak_lanjut_pedoman !== '-') {
+              document.getElementById('pn_tindak').value = chosen.tindak_lanjut_pedoman;
+            }
+          }
+        });
+      },
       preConfirm: () => {
         const sel = document.getElementById('pn_siswa');
         const opt = sel.options[sel.selectedIndex];
@@ -609,5 +651,338 @@ function renderTabLayananBK(el, parentContainer) {
       </table>
     `;
     printDocumentA4('LAPORAN PELAKSANAAN LAYANAN BIMBINGAN DAN KONSELING (BK)', table, 'Mengetahui,\nKepala Sekolah', 'Koordinator Guru BK');
+  });
+}
+
+// ==================== TAB 4: MASTER PELANGGARAN & PEDOMAN POIN ====================
+
+function renderTabMasterPelanggaran(el, parentContainer) {
+  const { master_pelanggaran } = kesiswaanState;
+  const canCreate = hasPermission('kesiswaan', 'create');
+  const canEdit = hasPermission('kesiswaan', 'edit');
+  const canDelete = hasPermission('kesiswaan', 'delete');
+
+  el.innerHTML = `
+    <div class="card card-emerald">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex flex-wrap gap-2">
+            <input type="text" id="searchPedoman" class="form-control form-control-sm w-auto" style="min-width:220px;" placeholder="Cari kode, uraian pelanggaran, sanksi...">
+            <select id="filterKatPedoman" class="form-select form-select-sm w-auto">
+              <option value="">Semua Kategori</option>
+              <option value="PELANGGARAN">PELANGGARAN</option>
+              <option value="PRESTASI">PRESTASI</option>
+            </select>
+            <select id="filterTingkatPedoman" class="form-select form-select-sm w-auto">
+              <option value="">Semua Tingkat</option>
+              <option value="Ringan">Ringan</option>
+              <option value="Sedang">Sedang</option>
+              <option value="Berat">Berat</option>
+              <option value="Prestasi">Prestasi</option>
+            </select>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            ${canCreate ? `<button class="btn btn-emerald btn-sm" id="btnAddPedoman"><i class="bi bi-plus-lg me-1"></i>Tambah Pedoman</button>` : ''}
+            ${canCreate ? `<button class="btn btn-gold btn-sm" id="btnImportPedoman"><i class="bi bi-file-earmark-excel me-1"></i>Import Excel/CSV</button>` : ''}
+            <button class="btn btn-outline-success btn-sm" id="btnExportPedoman"><i class="bi bi-download me-1"></i>Export Excel</button>
+            <button class="btn btn-outline-dark btn-sm" id="btnPrintPedoman"><i class="bi bi-printer me-1"></i>Cetak Pedoman A4</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Kode</th>
+                <th>Kategori & Tingkat</th>
+                <th>Uraian Pelanggaran / Prestasi</th>
+                <th class="text-center">Bobot Poin</th>
+                <th>Tindak Lanjut / Sanksi Pedoman</th>
+                <th>Status</th>
+                <th class="text-end">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyPedoman"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const getFilteredPedoman = () => {
+    const q = (document.getElementById('searchPedoman')?.value || '').toLowerCase();
+    const kat = document.getElementById('filterKatPedoman')?.value || '';
+    const tgk = document.getElementById('filterTingkatPedoman')?.value || '';
+    return master_pelanggaran.filter(r => {
+      if (kat && r.kategori !== kat) return false;
+      if (tgk && r.tingkat !== tgk) return false;
+      return String(r.kode).toLowerCase().includes(q) ||
+        String(r.uraian_aturan).toLowerCase().includes(q) ||
+        String(r.tindak_lanjut_pedoman).toLowerCase().includes(q);
+    });
+  };
+
+  const renderTable = () => {
+    const list = getFilteredPedoman();
+    const tbody = document.getElementById('tbodyPedoman');
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">Belum ada pedoman tata tertib / pelanggaran.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map(r => `
+      <tr>
+        <td><code>${escapeHTML(r.kode)}</code></td>
+        <td>
+          <span class="badge ${r.kategori === 'PRESTASI' ? 'bg-success' : 'bg-danger'}">${escapeHTML(r.kategori)}</span>
+          <span class="badge bg-light text-dark border ms-1">${escapeHTML(r.tingkat)}</span>
+        </td>
+        <td class="fw-semibold">${escapeHTML(r.uraian_aturan)}</td>
+        <td class="text-center fw-bold ${r.kategori === 'PRESTASI' ? 'text-success' : 'text-danger'}">${r.poin}</td>
+        <td class="small text-muted">${escapeHTML(r.tindak_lanjut_pedoman)}</td>
+        <td><span class="badge ${r.status_aktif === 'AKTIF' ? 'bg-success' : 'bg-secondary'}">${escapeHTML(r.status_aktif)}</span></td>
+        <td class="text-end text-nowrap">
+          ${canEdit ? `<button class="btn btn-sm btn-outline-success me-1 btn-edit-pedoman" data-id="${r.id_aturan}"><i class="bi bi-pencil"></i></button>` : ''}
+          ${canDelete ? `<button class="btn btn-sm btn-outline-danger btn-del-pedoman" data-id="${r.id_aturan}" data-name="${escapeHTML(r.uraian_aturan)}"><i class="bi bi-trash"></i></button>` : ''}
+        </td>
+      </tr>
+    `).join('');
+
+    tbody.querySelectorAll('.btn-edit-pedoman').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = master_pelanggaran.find(x => x.id_aturan === btn.dataset.id);
+        openPedomanModal(item);
+      });
+    });
+
+    tbody.querySelectorAll('.btn-del-pedoman').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const conf = await Swal.fire({
+          title: 'Hapus Pedoman Ini?',
+          text: `Hapus "${btn.dataset.name}" dari Master Pelanggaran?`,
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonColor: '#dc2626',
+          confirmButtonText: 'Hapus'
+        });
+        if (conf.isConfirmed) {
+          const r = await apiCall('delete_master_pelanggaran', { id_aturan: btn.dataset.id }, true);
+          if (r?.success) {
+            Swal.fire('Terhapus', r.message, 'success');
+            renderKesiswaanBK(parentContainer);
+          }
+        }
+      });
+    });
+  };
+
+  const openPedomanModal = (editItem = null) => {
+    Swal.fire({
+      title: editItem ? 'Edit Pedoman Pelanggaran / Prestasi' : 'Tambah Pedoman Pelanggaran / Prestasi',
+      width: 620,
+      html: `
+        <div class="text-start">
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <label class="form-label small fw-bold">Kode Aturan</label>
+              <input id="pd_kode" class="form-control" placeholder="PLG-01" value="${escapeHTML(editItem?.kode || '')}">
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-bold">Kategori *</label>
+              <select id="pd_kat" class="form-select">
+                <option value="PELANGGARAN" ${editItem?.kategori !== 'PRESTASI' ? 'selected' : ''}>PELANGGARAN</option>
+                <option value="PRESTASI" ${editItem?.kategori === 'PRESTASI' ? 'selected' : ''}>PRESTASI</option>
+              </select>
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-bold">Tingkat / Jenis</label>
+              <select id="pd_tingkat" class="form-select">
+                ${['Ringan', 'Sedang', 'Berat', 'Prestasi'].map(t => `<option value="${t}" ${editItem?.tingkat === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Uraian Pelanggaran / Prestasi *</label>
+            <textarea id="pd_uraian" class="form-control" rows="2" placeholder="Contoh: Terlambat hadir di sekolah tanpa keterangan">${escapeHTML(editItem?.uraian_aturan || '')}</textarea>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-5">
+              <label class="form-label small fw-bold">Bobot Poin *</label>
+              <input type="number" id="pd_poin" class="form-control" min="1" value="${escapeHTML(editItem?.poin || '5')}">
+            </div>
+            <div class="col-7">
+              <label class="form-label small fw-bold">Status Aktif</label>
+              <select id="pd_status" class="form-select">
+                <option value="AKTIF" ${editItem?.status_aktif !== 'NONAKTIF' ? 'selected' : ''}>AKTIF</option>
+                <option value="NONAKTIF" ${editItem?.status_aktif === 'NONAKTIF' ? 'selected' : ''}>NONAKTIF</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="form-label small fw-bold">Tindak Lanjut / Sanksi Pedoman</label>
+            <input id="pd_tindak" class="form-control" placeholder="Contoh: Teguran lisan & pembinaan petugas piket" value="${escapeHTML(editItem?.tindak_lanjut_pedoman || '')}">
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan Pedoman',
+      confirmButtonColor: '#047857',
+      preConfirm: () => ({
+        id_aturan: editItem?.id_aturan || '',
+        kode: document.getElementById('pd_kode').value.trim() || '-',
+        kategori: document.getElementById('pd_kat').value,
+        tingkat: document.getElementById('pd_tingkat').value,
+        uraian_aturan: document.getElementById('pd_uraian').value.trim(),
+        poin: Number(document.getElementById('pd_poin').value || 0),
+        tindak_lanjut_pedoman: document.getElementById('pd_tindak').value.trim() || '-',
+        status_aktif: document.getElementById('pd_status').value
+      })
+    }).then(async res => {
+      if (res.isConfirmed) {
+        const save = await apiCall('save_master_pelanggaran', res.value, true);
+        if (save?.success) {
+          Swal.fire('Berhasil', save.message, 'success');
+          renderKesiswaanBK(parentContainer);
+        } else {
+          Swal.fire('Gagal', save?.message || 'Error', 'error');
+        }
+      }
+    });
+  };
+
+  renderTable();
+  document.getElementById('searchPedoman').addEventListener('input', renderTable);
+  document.getElementById('filterKatPedoman').addEventListener('change', renderTable);
+  document.getElementById('filterTingkatPedoman').addEventListener('change', renderTable);
+  document.getElementById('btnAddPedoman')?.addEventListener('click', () => openPedomanModal(null));
+
+  document.getElementById('btnImportPedoman')?.addEventListener('click', () => {
+    let parsedRows = [];
+    const sampleRows = [
+      {
+        kode: 'PLG-01',
+        kategori: 'PELANGGARAN',
+        tingkat: 'Ringan',
+        uraian_aturan: 'Terlambat hadir ke sekolah lebih dari 10 menit tanpa alasan sah',
+        poin: 5,
+        tindak_lanjut_pedoman: 'Teguran lisan & dicatat petugas piket',
+        status_aktif: 'AKTIF'
+      },
+      {
+        kode: 'PLG-02',
+        kategori: 'PELANGGARAN',
+        tingkat: 'Sedang',
+        uraian_aturan: 'Membolos / meninggalkan jam pelajaran tanpa izin guru',
+        poin: 15,
+        tindak_lanjut_pedoman: 'Pembinaan wali kelas & surat pernyataan',
+        status_aktif: 'AKTIF'
+      },
+      {
+        kode: 'PRS-01',
+        kategori: 'PRESTASI',
+        tingkat: 'Prestasi',
+        uraian_aturan: 'Meraih Juara 1 Lomba Kompetensi Siswa (LKS) Tingkat Kabupaten',
+        poin: 25,
+        tindak_lanjut_pedoman: 'Piagam penghargaan & apresiasi sekolah',
+        status_aktif: 'AKTIF'
+      }
+    ];
+
+    Swal.fire({
+      title: 'Import Massal Pedoman Pelanggaran',
+      html: `
+        <div class="text-start">
+          <p class="small text-muted mb-2">1. Unduh template Excel pedoman tata tertib di bawah ini:</p>
+          <button type="button" id="btnDlTplPedoman" class="btn btn-sm btn-outline-success mb-3 w-100">
+            <i class="bi bi-file-earmark-arrow-down me-1"></i>Download Template_Pedoman_Pelanggaran.xlsx
+          </button>
+          <p class="small text-muted mb-2">2. Unggah file Excel (.xlsx / .xls) atau CSV yang sudah diisi:</p>
+          <input type="file" id="inpFilePedoman" class="form-control mb-2" accept=".xlsx,.xls,.csv">
+          <div id="previewInfoPedoman" class="small fw-bold text-success"></div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Unggah & Proses',
+      confirmButtonColor: '#047857',
+      didOpen: () => {
+        document.getElementById('btnDlTplPedoman').addEventListener('click', () => {
+          const ws = XLSX.utils.json_to_sheet(sampleRows);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Master_Pelanggaran');
+          XLSX.writeFile(wb, 'Template_Pedoman_Pelanggaran.xlsx');
+        });
+
+        document.getElementById('inpFilePedoman').addEventListener('change', e => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = evt => {
+            const wb = XLSX.read(evt.target.result, { type: 'array' });
+            const firstSheet = wb.Sheets[wb.SheetNames[0]];
+            parsedRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+            document.getElementById('previewInfoPedoman').textContent =
+              `Siap mengimpor ${parsedRows.length} baris pedoman dari "${file.name}".`;
+          };
+          reader.readAsArrayBuffer(file);
+        });
+      },
+      preConfirm: () => {
+        if (!parsedRows.length) {
+          Swal.showValidationMessage('Pilih file Excel/CSV yang berisi data terlebih dahulu.');
+          return false;
+        }
+        return parsedRows;
+      }
+    }).then(async res => {
+      if (res.isConfirmed && res.value) {
+        const upRes = await apiCall('import_master_pelanggaran_batch', { rows: res.value }, true);
+        if (upRes?.success) {
+          Swal.fire('Berhasil', upRes.message, 'success');
+          renderKesiswaanBK(parentContainer);
+        } else {
+          Swal.fire('Gagal', upRes?.message || 'Error', 'error');
+        }
+      }
+    });
+  });
+
+  document.getElementById('btnExportPedoman').addEventListener('click', () => {
+    const data = getFilteredPedoman().map((r, i) => ({
+      No: i + 1,
+      Kode: r.kode,
+      Kategori: r.kategori,
+      Tingkat: r.tingkat,
+      Uraian_Aturan: r.uraian_aturan,
+      Poin: r.poin,
+      Tindak_Lanjut_Pedoman: r.tindak_lanjut_pedoman,
+      Status_Aktif: r.status_aktif
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Master_Pelanggaran');
+    XLSX.writeFile(wb, 'Pedoman_Pelanggaran_SMK_Syahida.xlsx');
+  });
+
+  document.getElementById('btnPrintPedoman').addEventListener('click', () => {
+    const list = getFilteredPedoman();
+    const rowsHtml = list.map((r, i) => `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td style="text-align:center;">${escapeHTML(r.kode)}</td>
+        <td style="text-align:center;">${escapeHTML(r.kategori)} (${escapeHTML(r.tingkat)})</td>
+        <td>${escapeHTML(r.uraian_aturan)}</td>
+        <td style="text-align:center;">${r.poin}</td>
+        <td>${escapeHTML(r.tindak_lanjut_pedoman)}</td>
+      </tr>
+    `).join('');
+    const table = `
+      <table class="print-table">
+        <thead>
+          <tr><th>No</th><th>Kode</th><th>Kategori / Tingkat</th><th>Uraian Pelanggaran / Prestasi</th><th>Poin</th><th>Tindak Lanjut / Sanksi</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+    printDocumentA4('PEDOMAN TATA TERTIB, POIN PELANGGARAN & PRESTASI SISWA', table, 'Mengetahui,\nKepala Sekolah', 'Waka Kesiswaan / Guru BK');
   });
 }
