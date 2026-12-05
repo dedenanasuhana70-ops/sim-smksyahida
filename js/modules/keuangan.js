@@ -10,6 +10,7 @@ let sikState = {
   pemasukan_list: [],
   pengeluaran_list: [],
   arus_kas: [],
+  rekap_per_pos: [],
   ringkasan: {},
   siswa_list: [],
   kelas_list: [],
@@ -18,6 +19,18 @@ let sikState = {
 
 let activeTab = 'pemasukan';
 let selectedMonth = '';
+let selectedPosBKU = '';
+
+function formatBulanLabel(ym) {
+  if (!ym) return 'Semua Periode';
+  const [y, m] = ym.split('-');
+  const bulanNama = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+  const idx = parseInt(m, 10) - 1;
+  return `${bulanNama[idx] || m} ${y}`;
+}
 
 function compressReceiptImage(file) {
   return new Promise((resolve, reject) => {
@@ -71,7 +84,7 @@ export async function renderKeuanganSIK(container) {
       </div>
       <div class="d-flex align-items-center gap-2">
         <label class="small fw-bold text-muted mb-0">Periode:</label>
-        <input type="month" id="filterBulanSIK" class="form-control form-control-sm w-auto" value="${selectedMonth}" title="Kosongkan untuk semua periode">
+        <input type="month" id="filterBulanSIK" class="form-control form-control-sm w-auto" value="${selectedMonth}" title="Pilih bulan atau kosongkan untuk semua periode">
         ${selectedMonth ? `<button class="btn btn-outline-secondary btn-sm" id="btnResetBulanSIK">Semua</button>` : ''}
       </div>
     </div>
@@ -123,7 +136,7 @@ export async function renderKeuanganSIK(container) {
       </li>
       <li class="nav-item">
         <button class="nav-link ${activeTab === 'aruskas' ? 'active bg-success' : 'text-success bg-white border'}" data-tab="aruskas">
-          <i class="bi bi-journal-ruled me-1"></i>Buku Kas Umum (Arus Kas)
+          <i class="bi bi-journal-ruled me-1"></i>Buku Kas (Arus Kas)
         </button>
       </li>
       <li class="nav-item">
@@ -156,14 +169,14 @@ export async function renderKeuanganSIK(container) {
   if (activeTab === 'pemasukan') renderTabPemasukan(bodyEl, container);
   else if (activeTab === 'pengeluaran') renderTabPengeluaran(bodyEl, container);
   else if (activeTab === 'tagihan') renderTabTagihan(bodyEl, container);
-  else if (activeTab === 'aruskas') renderTabArusKas(bodyEl);
+  else if (activeTab === 'aruskas') renderTabArusKas(bodyEl, container);
   else if (activeTab === 'pos') renderTabPosKeuangan(bodyEl, container);
 }
 
 // ==================== TAB 1: PEMASUKAN & PEMBAYARAN SISWA ====================
 
 function renderTabPemasukan(el, parentContainer) {
-  const { pemasukan_list, tagihan_list, pos_list, today_date, akses } = sikState;
+  const { pemasukan_list, akses } = sikState;
 
   el.innerHTML = `
     <div class="card card-emerald">
@@ -302,6 +315,7 @@ function renderTabPemasukan(el, parentContainer) {
       </tr>
     `).join('');
     const table = `
+      <p style="margin-bottom:8px;"><strong>Periode:</strong> ${escapeHTML(formatBulanLabel(selectedMonth))}</p>
       <table class="print-table">
         <thead>
           <tr><th>No</th><th>Tanggal / Kwitansi</th><th>Nama Pembayar</th><th>Pos Penerimaan</th><th>Nominal</th></tr>
@@ -728,6 +742,7 @@ function renderTabPengeluaran(el, parentContainer) {
       </tr>
     `).join('');
     const table = `
+      <p style="margin-bottom:8px;"><strong>Periode:</strong> ${escapeHTML(formatBulanLabel(selectedMonth))}</p>
       <table class="print-table">
         <thead>
           <tr><th>No</th><th>Tanggal / Bukti</th><th>Pos Anggaran</th><th>Uraian Pengeluaran</th><th>Disetujui Oleh</th><th>Nominal</th></tr>
@@ -990,24 +1005,90 @@ function renderTabTagihan(el, parentContainer) {
   });
 }
 
-// ==================== TAB 4: BUKU KAS UMUM (ARUS KAS) ====================
+// ==================== TAB 4: BUKU KAS UMUM (ARUS KAS) PER POS & PER BULAN ====================
 
-function renderTabArusKas(el) {
-  const { arus_kas, ringkasan } = sikState;
+function renderTabArusKas(el, parentContainer) {
+  const { arus_kas, rekap_per_pos, pos_list } = sikState;
+
+  const posPemasukan = pos_list.filter(p => p.tipe === 'PEMASUKAN');
+  const posPengeluaran = pos_list.filter(p => p.tipe === 'PENGELUARAN');
 
   el.innerHTML = `
-    <div class="card card-emerald">
+    <div class="card card-emerald mb-3">
       <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <span class="small text-muted">Menampilkan mutasi Pemasukan dan Pengeluaran yang telah disetujui Kepala Sekolah</span>
-          <div class="d-flex gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <div>
+              <label class="form-label small fw-bold mb-0 d-block text-muted">Pilih Bulan:</label>
+              <div class="d-flex gap-1">
+                <input type="month" id="filterBulanBKU" class="form-control form-control-sm w-auto" value="${selectedMonth}">
+                ${selectedMonth ? `<button class="btn btn-outline-secondary btn-sm" id="btnAllBulanBKU">Semua</button>` : ''}
+              </div>
+            </div>
+            <div>
+              <label class="form-label small fw-bold mb-0 d-block text-muted">Pilih Pos Keuangan:</label>
+              <select id="filterPosBKU" class="form-select form-select-sm w-auto" style="min-width:230px;">
+                <option value="">-- Semua Pos Keuangan --</option>
+                ${posPemasukan.length > 0 ? `
+                  <optgroup label="POS PEMASUKAN">
+                    ${posPemasukan.map(p => `<option value="${p.id_pos}" ${selectedPosBKU === p.id_pos ? 'selected' : ''}>[${escapeHTML(p.kode_pos)}] ${escapeHTML(p.nama_pos)}</option>`).join('')}
+                  </optgroup>
+                ` : ''}
+                ${posPengeluaran.length > 0 ? `
+                  <optgroup label="POS PENGELUARAN">
+                    ${posPengeluaran.map(p => `<option value="${p.id_pos}" ${selectedPosBKU === p.id_pos ? 'selected' : ''}>[${escapeHTML(p.kode_pos)}] ${escapeHTML(p.nama_pos)}</option>`).join('')}
+                  </optgroup>
+                ` : ''}
+              </select>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 align-self-end">
             <button class="btn btn-outline-success btn-sm" id="btnExportBKU"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel</button>
             <button class="btn btn-outline-dark btn-sm" id="btnPrintBKU"><i class="bi bi-printer me-1"></i>Cetak Buku Kas A4</button>
           </div>
         </div>
 
+        <h6 class="fw-bold text-success border-bottom pb-2 mb-2">
+          <i class="bi bi-pie-chart-fill me-1"></i>Ringkasan Arus Kas per Pos Keuangan (${escapeHTML(formatBulanLabel(selectedMonth))})
+        </h6>
+        <div class="table-responsive mb-4">
+          <table class="table table-sm table-bordered table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Kode</th>
+                <th>Nama Pos Keuangan</th>
+                <th>Tipe</th>
+                <th class="text-center">Jml Trx</th>
+                <th class="text-end text-success">Debit (Masuk)</th>
+                <th class="text-end text-danger">Kredit (Keluar)</th>
+                <th class="text-end">Selisih / Net</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rekap_per_pos.length === 0 ? `<tr><td colspan="7" class="text-center text-muted py-3">Belum ada Pos Keuangan terdaftar.</td></tr>` : rekap_per_pos.map(rp => `
+                <tr class="row-pos-summary ${selectedPosBKU === rp.id_pos ? 'table-warning' : ''}" data-pos="${rp.id_pos}" style="cursor:pointer;" title="Klik untuk memfilter rincian transaksi pos ini">
+                  <td><code>${escapeHTML(rp.kode_pos)}</code></td>
+                  <td class="fw-semibold">${escapeHTML(rp.nama_pos)}</td>
+                  <td><span class="badge ${rp.tipe === 'PEMASUKAN' ? 'bg-success' : 'bg-danger'}">${escapeHTML(rp.tipe)}</span></td>
+                  <td class="text-center">${rp.jumlah_trx}</td>
+                  <td class="text-end text-success">${rp.debit > 0 ? formatRupiah(rp.debit) : '-'}</td>
+                  <td class="text-end text-danger">${rp.kredit > 0 ? formatRupiah(rp.kredit) : '-'}</td>
+                  <td class="text-end fw-bold ${rp.selisih >= 0 ? 'text-dark' : 'text-danger'}">${formatRupiah(rp.selisih)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <small class="text-muted">*Klik salah satu baris Pos di atas untuk melihat rincian mutasi khususnya.</small>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+          <h6 class="fw-bold text-success mb-0" id="judulRincianBKU">Rincian Mutasi Buku Kas</h6>
+          ${selectedPosBKU ? `<button class="btn btn-link btn-sm p-0 text-decoration-none" id="btnResetPosBKU">Tampilkan Semua Pos</button>` : ''}
+        </div>
+
         <div class="table-responsive">
-          <table class="table table-bordered table-hover align-middle">
+          <table class="table table-bordered table-hover align-middle mb-0">
             <thead class="table-light">
               <tr>
                 <th>Tanggal</th>
@@ -1018,73 +1099,196 @@ function renderTabArusKas(el) {
                 <th class="text-end">Saldo</th>
               </tr>
             </thead>
-            <tbody>
-              ${arus_kas.length === 0 ? `<tr><td colspan="6" class="text-center text-muted py-4">Belum ada mutasi arus kas sah pada periode ini.</td></tr>` : arus_kas.map(m => `
-                <tr>
-                  <td class="text-nowrap">${escapeHTML(m.tanggal)}</td>
-                  <td><code>${escapeHTML(m.no_ref)}</code></td>
-                  <td class="small"><strong>${escapeHTML(m.pos)}</strong><br>${escapeHTML(m.uraian)}</td>
-                  <td class="text-end text-success text-nowrap">${m.debit > 0 ? formatRupiah(m.debit) : '-'}</td>
-                  <td class="text-end text-danger text-nowrap">${m.kredit > 0 ? formatRupiah(m.kredit) : '-'}</td>
-                  <td class="text-end fw-bold text-nowrap">${formatRupiah(m.saldo)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-            <tfoot class="table-success fw-bold">
-              <tr>
-                <td colspan="3" class="text-end">TOTAL MUTASI & SALDO AKHIR</td>
-                <td class="text-end text-success">${formatRupiah(ringkasan.total_pemasukan)}</td>
-                <td class="text-end text-danger">${formatRupiah(ringkasan.total_pengeluaran_disetujui)}</td>
-                <td class="text-end">${formatRupiah(ringkasan.saldo_kas)}</td>
-              </tr>
-            </tfoot>
+            <tbody id="tbodyRincianBKU"></tbody>
+            <tfoot class="table-success fw-bold" id="tfootRincianBKU"></tfoot>
           </table>
         </div>
       </div>
     </div>
   `;
 
+  const getFilteredMutasi = () => {
+    const filtered = arus_kas.filter(m => !selectedPosBKU || m.id_pos === selectedPosBKU);
+    let runningSaldo = 0;
+    return filtered.map(m => {
+      runningSaldo += m.debit - m.kredit;
+      return {
+        ...m,
+        saldo_filtered: runningSaldo
+      };
+    });
+  };
+
+  const getSelectedPosLabel = () => {
+    if (!selectedPosBKU) return 'Semua Pos Keuangan';
+    const found = pos_list.find(p => p.id_pos === selectedPosBKU);
+    return found ? `[${found.kode_pos}] ${found.nama_pos}` : 'Pos Terpilih';
+  };
+
+  const renderRincianTable = () => {
+    const list = getFilteredMutasi();
+    const totalDebit = list.reduce((s, x) => s + x.debit, 0);
+    const totalKredit = list.reduce((s, x) => s + x.kredit, 0);
+    const saldoAkhir = totalDebit - totalKredit;
+
+    document.getElementById('judulRincianBKU').textContent =
+      `Rincian Mutasi: ${getSelectedPosLabel()} — ${formatBulanLabel(selectedMonth)}`;
+
+    const tbody = document.getElementById('tbodyRincianBKU');
+    const tfoot = document.getElementById('tfootRincianBKU');
+
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada transaksi sah pada bulan dan pos keuangan ini.</td></tr>`;
+      tfoot.innerHTML = '';
+      return;
+    }
+
+    tbody.innerHTML = list.map(m => `
+      <tr>
+        <td class="text-nowrap">${escapeHTML(m.tanggal)}</td>
+        <td><code>${escapeHTML(m.no_ref)}</code></td>
+        <td class="small">
+          <span class="badge bg-light text-dark border me-1">${escapeHTML(m.kode_pos)}</span>
+          <strong>${escapeHTML(m.pos)}</strong><br>
+          ${escapeHTML(m.uraian)}
+        </td>
+        <td class="text-end text-success text-nowrap">${m.debit > 0 ? formatRupiah(m.debit) : '-'}</td>
+        <td class="text-end text-danger text-nowrap">${m.kredit > 0 ? formatRupiah(m.kredit) : '-'}</td>
+        <td class="text-end fw-bold text-nowrap">${formatRupiah(m.saldo_filtered)}</td>
+      </tr>
+    `).join('');
+
+    tfoot.innerHTML = `
+      <tr>
+        <td colspan="3" class="text-end">TOTAL MUTASI & SALDO (${escapeHTML(getSelectedPosLabel())})</td>
+        <td class="text-end text-success">${formatRupiah(totalDebit)}</td>
+        <td class="text-end text-danger">${formatRupiah(totalKredit)}</td>
+        <td class="text-end">${formatRupiah(saldoAkhir)}</td>
+      </tr>
+    `;
+  };
+
+  renderRincianTable();
+
+  document.getElementById('filterBulanBKU').addEventListener('change', e => {
+    selectedMonth = e.target.value;
+    renderKeuanganSIK(parentContainer);
+  });
+
+  document.getElementById('btnAllBulanBKU')?.addEventListener('click', () => {
+    selectedMonth = '';
+    renderKeuanganSIK(parentContainer);
+  });
+
+  document.getElementById('filterPosBKU').addEventListener('change', e => {
+    selectedPosBKU = e.target.value;
+    renderTabArusKas(el, parentContainer);
+  });
+
+  document.getElementById('btnResetPosBKU')?.addEventListener('click', () => {
+    selectedPosBKU = '';
+    renderTabArusKas(el, parentContainer);
+  });
+
+  el.querySelectorAll('.row-pos-summary').forEach(row => {
+    row.addEventListener('click', () => {
+      const clickedPos = row.dataset.pos;
+      selectedPosBKU = selectedPosBKU === clickedPos ? '' : clickedPos;
+      renderTabArusKas(el, parentContainer);
+    });
+  });
+
   document.getElementById('btnExportBKU').addEventListener('click', () => {
-    const data = arus_kas.map((m, i) => ({
+    const list = getFilteredMutasi();
+    const wb = XLSX.utils.book_new();
+
+    const wsRekap = XLSX.utils.json_to_sheet(rekap_per_pos.map((rp, i) => ({
+      No: i + 1,
+      Kode_Pos: rp.kode_pos,
+      Nama_Pos: rp.nama_pos,
+      Tipe: rp.tipe,
+      Jumlah_Transaksi: rp.jumlah_trx,
+      Debit_Masuk: rp.debit,
+      Kredit_Keluar: rp.kredit,
+      Selisih: rp.selisih
+    })));
+    XLSX.utils.book_append_sheet(wb, wsRekap, 'Ringkasan_Per_Pos');
+
+    const wsDetail = XLSX.utils.json_to_sheet(list.map((m, i) => ({
       No: i + 1,
       Tanggal: m.tanggal,
       No_Bukti: m.no_ref,
-      Pos: m.pos,
+      Kode_Pos: m.kode_pos,
+      Pos_Keuangan: m.pos,
       Uraian: m.uraian,
       Debit_Masuk: m.debit,
       Kredit_Keluar: m.kredit,
-      Saldo: m.saldo
-    }));
-    const ws = XLSX.utils.json_to_sheet(data);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Buku_Kas_Umum');
-    XLSX.writeFile(wb, 'Buku_Kas_Umum_SMK_Syahida.xlsx');
+      Saldo: m.saldo_filtered
+    })));
+    XLSX.utils.book_append_sheet(wb, wsDetail, 'Rincian_Buku_Kas');
+
+    const fileSuffix = `${selectedMonth || 'Semua_Periode'}_${selectedPosBKU ? getSelectedPosLabel().replace(/[^a-zA-Z0-9]/g, '_') : 'Semua_Pos'}`;
+    XLSX.writeFile(wb, `Buku_Kas_SMK_Syahida_${fileSuffix}.xlsx`);
   });
 
   document.getElementById('btnPrintBKU').addEventListener('click', () => {
-    const rowsHtml = arus_kas.map((m, i) => `
+    const list = getFilteredMutasi();
+    const totalDebit = list.reduce((s, x) => s + x.debit, 0);
+    const totalKredit = list.reduce((s, x) => s + x.kredit, 0);
+    const saldoAkhir = totalDebit - totalKredit;
+
+    const rekapSection = !selectedPosBKU ? `
+      <h5 style="margin:8px 0 6px 0;font-size:11pt;">A. Ringkasan Arus Kas per Pos Keuangan</h5>
+      <table class="print-table" style="margin-bottom:16px;">
+        <thead>
+          <tr><th>No</th><th>Kode</th><th>Nama Pos Keuangan</th><th>Tipe</th><th>Debit</th><th>Kredit</th><th>Selisih</th></tr>
+        </thead>
+        <tbody>
+          ${rekap_per_pos.map((rp, i) => `
+            <tr>
+              <td style="text-align:center;">${i + 1}</td>
+              <td style="text-align:center;">${escapeHTML(rp.kode_pos)}</td>
+              <td>${escapeHTML(rp.nama_pos)}</td>
+              <td style="text-align:center;">${escapeHTML(rp.tipe)}</td>
+              <td style="text-align:right;">${rp.debit > 0 ? formatRupiah(rp.debit) : '-'}</td>
+              <td style="text-align:right;">${rp.kredit > 0 ? formatRupiah(rp.kredit) : '-'}</td>
+              <td style="text-align:right;">${formatRupiah(rp.selisih)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <h5 style="margin:8px 0 6px 0;font-size:11pt;">B. Rincian Transaksi Buku Kas Umum</h5>
+    ` : '';
+
+    const rowsHtml = list.map((m, i) => `
       <tr>
         <td style="text-align:center;">${i + 1}</td>
         <td>${escapeHTML(m.tanggal)}</td>
         <td>${escapeHTML(m.no_ref)}</td>
-        <td><strong>${escapeHTML(m.pos)}</strong> - ${escapeHTML(m.uraian)}</td>
+        <td><strong>[${escapeHTML(m.kode_pos)}] ${escapeHTML(m.pos)}</strong> - ${escapeHTML(m.uraian)}</td>
         <td style="text-align:right;">${m.debit > 0 ? formatRupiah(m.debit) : '-'}</td>
         <td style="text-align:right;">${m.kredit > 0 ? formatRupiah(m.kredit) : '-'}</td>
-        <td style="text-align:right;">${formatRupiah(m.saldo)}</td>
+        <td style="text-align:right;">${formatRupiah(m.saldo_filtered)}</td>
       </tr>
     `).join('');
+
     const table = `
+      <p style="margin-bottom:8px;">
+        <strong>Periode Bulan:</strong> ${escapeHTML(formatBulanLabel(selectedMonth))} |
+        <strong>Pos Keuangan:</strong> ${escapeHTML(getSelectedPosLabel())}
+      </p>
+      ${rekapSection}
       <table class="print-table">
         <thead>
-          <tr><th>No</th><th>Tanggal</th><th>No. Bukti</th><th>Uraian</th><th>Debit</th><th>Kredit</th><th>Saldo</th></tr>
+          <tr><th>No</th><th>Tanggal</th><th>No. Bukti</th><th>Pos & Uraian</th><th>Debit</th><th>Kredit</th><th>Saldo</th></tr>
         </thead>
         <tbody>
           ${rowsHtml}
           <tr>
-            <td colspan="4" style="text-align:right;font-weight:bold;">SALDO KAS AKHIR</td>
-            <td style="text-align:right;font-weight:bold;">${formatRupiah(ringkasan.total_pemasukan)}</td>
-            <td style="text-align:right;font-weight:bold;">${formatRupiah(ringkasan.total_pengeluaran_disetujui)}</td>
-            <td style="text-align:right;font-weight:bold;">${formatRupiah(ringkasan.saldo_kas)}</td>
+            <td colspan="4" style="text-align:right;font-weight:bold;">TOTAL & SALDO AKHIR</td>
+            <td style="text-align:right;font-weight:bold;">${formatRupiah(totalDebit)}</td>
+            <td style="text-align:right;font-weight:bold;">${formatRupiah(totalKredit)}</td>
+            <td style="text-align:right;font-weight:bold;">${formatRupiah(saldoAkhir)}</td>
           </tr>
         </tbody>
       </table>
