@@ -3,6 +3,7 @@ import { escapeHTML } from './utils.js';
 import { renderManajemenUser, renderRBACMatrix, renderProfilSaya } from './modules/users.js';
 import { renderMasterData } from './modules/master.js';
 import { renderPresensiGTK } from './modules/presensi.js';
+import { renderAkademikGuru } from './modules/akademik.js';
 
 const MENU_CONFIG = [
   { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
@@ -82,7 +83,7 @@ function renderDashboardHome(container) {
     </div>
     <div class="alert alert-success border-0 shadow-sm">
       <i class="bi bi-check-circle-fill me-2"></i>
-      <strong>Tahap 3 Aktif:</strong> Menu <strong>Presensi Pegawai</strong> (Absen Masuk & Pulang dengan validasi GPS Radius sekolah, Foto Selfie, Pengajuan & Approval Izin, serta Rekap Bulanan A4) sudah siap digunakan.
+      <strong>Tahap 4 Aktif:</strong> Menu <strong>Tugas Harian Guru</strong> (Jurnal Mengajar, Presensi Siswa per Mata Pelajaran, serta Rekap Kehadiran Siswa & Cetak A4) sudah siap digunakan.
     </div>
   `;
 }
@@ -102,6 +103,9 @@ function navigateTo(menuKey) {
       break;
     case 'presensi_gtk':
       renderPresensiGTK(view);
+      break;
+    case 'akademik':
+      renderAkademikGuru(view);
       break;
     case 'master_data':
       renderMasterData(view);
