@@ -196,7 +196,7 @@ function renderTabPemasukan(el, parentContainer) {
               <tr>
                 <th>No. Kwitansi & Tgl</th>
                 <th>Sumber & Pembayar</th>
-                <th>Pos Penerimaan</th>
+                <th>Pos Keuangan</th>
                 <th>Metode</th>
                 <th class="text-end">Nominal</th>
                 <th class="text-end">Aksi</th>
@@ -290,7 +290,7 @@ function renderTabPemasukan(el, parentContainer) {
       Tanggal: p.tanggal,
       Sumber: p.sumber,
       Pembayar: p.nama_pembayar,
-      Pos_Penerimaan: p.nama_pos,
+      Pos_Keuangan: p.nama_pos,
       Metode: p.metode,
       Nominal: p.nominal,
       Keterangan: p.keterangan,
@@ -318,7 +318,7 @@ function renderTabPemasukan(el, parentContainer) {
       <p style="margin-bottom:8px;"><strong>Periode:</strong> ${escapeHTML(formatBulanLabel(selectedMonth))}</p>
       <table class="print-table">
         <thead>
-          <tr><th>No</th><th>Tanggal / Kwitansi</th><th>Nama Pembayar</th><th>Pos Penerimaan</th><th>Nominal</th></tr>
+          <tr><th>No</th><th>Tanggal / Kwitansi</th><th>Nama Pembayar</th><th>Pos Keuangan</th><th>Nominal</th></tr>
         </thead>
         <tbody>
           ${rowsHtml}
@@ -333,7 +333,7 @@ function renderTabPemasukan(el, parentContainer) {
 function openPemasukanModal(preselectedTagihan, parentContainer) {
   const { tagihan_list, pos_list, today_date } = sikState;
   const unpaidTagihan = tagihan_list.filter(t => t.status !== 'Lunas');
-  const posPemasukan = pos_list.filter(p => p.tipe === 'PEMASUKAN' && p.status_aktif === 'AKTIF');
+  const activePosList = pos_list.filter(p => p.status_aktif === 'AKTIF');
 
   Swal.fire({
     title: 'Catat Pemasukan / Pembayaran',
@@ -374,10 +374,10 @@ function openPemasukanModal(preselectedTagihan, parentContainer) {
             <input id="msk_pembayar" class="form-control" placeholder="Contoh: Bendahara BOS Pusat / Yayasan Syahida">
           </div>
           <div class="mb-2">
-            <label class="form-label small fw-bold">Pos Pemasukan *</label>
+            <label class="form-label small fw-bold">Pos Keuangan *</label>
             <select id="msk_pos" class="form-select">
-              <option value="">-- Pilih Pos Pemasukan --</option>
-              ${posPemasukan.map(p => `<option value="${p.id_pos}" data-nom="${p.nominal_default}">${escapeHTML(p.kode_pos)} - ${escapeHTML(p.nama_pos)}</option>`).join('')}
+              <option value="">-- Pilih Pos Keuangan --</option>
+              ${activePosList.map(p => `<option value="${p.id_pos}" data-nom="${p.nominal_default}">${escapeHTML(p.kode_pos)} - ${escapeHTML(p.nama_pos)}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -654,7 +654,7 @@ function renderTabPengeluaran(el, parentContainer) {
   document.getElementById('filterStatusKlr').addEventListener('change', renderTable);
 
   document.getElementById('btnAddPengeluaran')?.addEventListener('click', () => {
-    const posKlr = pos_list.filter(p => p.tipe === 'PENGELUARAN' && p.status_aktif === 'AKTIF');
+    const activePosList = pos_list.filter(p => p.status_aktif === 'AKTIF');
     let notaBase64 = '';
 
     Swal.fire({
@@ -668,10 +668,10 @@ function renderTabPengeluaran(el, parentContainer) {
               <input type="date" id="klr_tgl" class="form-control" value="${today_date}">
             </div>
             <div class="col-7">
-              <label class="form-label small fw-bold">Pos Pengeluaran *</label>
+              <label class="form-label small fw-bold">Pos Keuangan *</label>
               <select id="klr_pos" class="form-select">
-                <option value="">-- Pilih Pos Pengeluaran --</option>
-                ${posKlr.map(p => `<option value="${p.id_pos}">${escapeHTML(p.kode_pos)} - ${escapeHTML(p.nama_pos)}</option>`).join('')}
+                <option value="">-- Pilih Pos Keuangan --</option>
+                ${activePosList.map(p => `<option value="${p.id_pos}">${escapeHTML(p.kode_pos)} - ${escapeHTML(p.nama_pos)}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -745,7 +745,7 @@ function renderTabPengeluaran(el, parentContainer) {
       <p style="margin-bottom:8px;"><strong>Periode:</strong> ${escapeHTML(formatBulanLabel(selectedMonth))}</p>
       <table class="print-table">
         <thead>
-          <tr><th>No</th><th>Tanggal / Bukti</th><th>Pos Anggaran</th><th>Uraian Pengeluaran</th><th>Disetujui Oleh</th><th>Nominal</th></tr>
+          <tr><th>No</th><th>Tanggal / Bukti</th><th>Pos Keuangan</th><th>Uraian Pengeluaran</th><th>Disetujui Oleh</th><th>Nominal</th></tr>
         </thead>
         <tbody>
           ${rowsHtml}
@@ -881,7 +881,7 @@ function renderTabTagihan(el, parentContainer) {
   document.getElementById('searchTgh').addEventListener('input', renderTable);
 
   document.getElementById('btnGenTagihan')?.addEventListener('click', () => {
-    const posPemasukan = pos_list.filter(p => p.tipe === 'PEMASUKAN' && p.status_aktif === 'AKTIF');
+    const activePosList = pos_list.filter(p => p.status_aktif === 'AKTIF');
 
     Swal.fire({
       title: 'Generate Tagihan Siswa',
@@ -912,10 +912,10 @@ function renderTabTagihan(el, parentContainer) {
           </div>
 
           <div class="mb-2">
-            <label class="form-label small fw-bold">Pos Pembayaran *</label>
+            <label class="form-label small fw-bold">Pos Keuangan *</label>
             <select id="gen_pos" class="form-select">
-              <option value="">-- Pilih Pos Pembayaran --</option>
-              ${posPemasukan.map(p => `<option value="${p.id_pos}" data-nom="${p.nominal_default}">${escapeHTML(p.kode_pos)} - ${escapeHTML(p.nama_pos)}</option>`).join('')}
+              <option value="">-- Pilih Pos Keuangan --</option>
+              ${activePosList.map(p => `<option value="${p.id_pos}" data-nom="${p.nominal_default}">${escapeHTML(p.kode_pos)} - ${escapeHTML(p.nama_pos)}</option>`).join('')}
             </select>
           </div>
 
@@ -1010,8 +1010,9 @@ function renderTabTagihan(el, parentContainer) {
 function renderTabArusKas(el, parentContainer) {
   const { arus_kas, rekap_per_pos, pos_list } = sikState;
 
-  const posPemasukan = pos_list.filter(p => p.tipe === 'PEMASUKAN');
-  const posPengeluaran = pos_list.filter(p => p.tipe === 'PENGELUARAN');
+  const sumPosDebit = rekap_per_pos.reduce((s, x) => s + x.debit, 0);
+  const sumPosKredit = rekap_per_pos.reduce((s, x) => s + x.kredit, 0);
+  const sumPosSelisih = sumPosDebit - sumPosKredit;
 
   el.innerHTML = `
     <div class="card card-emerald mb-3">
@@ -1029,16 +1030,7 @@ function renderTabArusKas(el, parentContainer) {
               <label class="form-label small fw-bold mb-0 d-block text-muted">Pilih Pos Keuangan:</label>
               <select id="filterPosBKU" class="form-select form-select-sm w-auto" style="min-width:230px;">
                 <option value="">-- Semua Pos Keuangan --</option>
-                ${posPemasukan.length > 0 ? `
-                  <optgroup label="POS PEMASUKAN">
-                    ${posPemasukan.map(p => `<option value="${p.id_pos}" ${selectedPosBKU === p.id_pos ? 'selected' : ''}>[${escapeHTML(p.kode_pos)}] ${escapeHTML(p.nama_pos)}</option>`).join('')}
-                  </optgroup>
-                ` : ''}
-                ${posPengeluaran.length > 0 ? `
-                  <optgroup label="POS PENGELUARAN">
-                    ${posPengeluaran.map(p => `<option value="${p.id_pos}" ${selectedPosBKU === p.id_pos ? 'selected' : ''}>[${escapeHTML(p.kode_pos)}] ${escapeHTML(p.nama_pos)}</option>`).join('')}
-                  </optgroup>
-                ` : ''}
+                ${pos_list.map(p => `<option value="${p.id_pos}" ${selectedPosBKU === p.id_pos ? 'selected' : ''}>[${escapeHTML(p.kode_pos)}] ${escapeHTML(p.nama_pos)}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -1058,19 +1050,17 @@ function renderTabArusKas(el, parentContainer) {
               <tr>
                 <th>Kode</th>
                 <th>Nama Pos Keuangan</th>
-                <th>Tipe</th>
                 <th class="text-center">Jml Trx</th>
                 <th class="text-end text-success">Debit (Masuk)</th>
                 <th class="text-end text-danger">Kredit (Keluar)</th>
-                <th class="text-end">Selisih / Net</th>
+                <th class="text-end">Saldo / Selisih</th>
               </tr>
             </thead>
             <tbody>
-              ${rekap_per_pos.length === 0 ? `<tr><td colspan="7" class="text-center text-muted py-3">Belum ada Pos Keuangan terdaftar.</td></tr>` : rekap_per_pos.map(rp => `
+              ${rekap_per_pos.length === 0 ? `<tr><td colspan="6" class="text-center text-muted py-3">Belum ada Pos Keuangan terdaftar.</td></tr>` : rekap_per_pos.map(rp => `
                 <tr class="row-pos-summary ${selectedPosBKU === rp.id_pos ? 'table-warning' : ''}" data-pos="${rp.id_pos}" style="cursor:pointer;" title="Klik untuk memfilter rincian transaksi pos ini">
                   <td><code>${escapeHTML(rp.kode_pos)}</code></td>
                   <td class="fw-semibold">${escapeHTML(rp.nama_pos)}</td>
-                  <td><span class="badge ${rp.tipe === 'PEMASUKAN' ? 'bg-success' : 'bg-danger'}">${escapeHTML(rp.tipe)}</span></td>
                   <td class="text-center">${rp.jumlah_trx}</td>
                   <td class="text-end text-success">${rp.debit > 0 ? formatRupiah(rp.debit) : '-'}</td>
                   <td class="text-end text-danger">${rp.kredit > 0 ? formatRupiah(rp.kredit) : '-'}</td>
@@ -1078,6 +1068,16 @@ function renderTabArusKas(el, parentContainer) {
                 </tr>
               `).join('')}
             </tbody>
+            ${rekap_per_pos.length > 0 ? `
+              <tfoot class="table-light fw-bold">
+                <tr>
+                  <td colspan="3" class="text-end">TOTAL SELURUH POS</td>
+                  <td class="text-end text-success">${formatRupiah(sumPosDebit)}</td>
+                  <td class="text-end text-danger">${formatRupiah(sumPosKredit)}</td>
+                  <td class="text-end">${formatRupiah(sumPosSelisih)}</td>
+                </tr>
+              </tfoot>
+            ` : ''}
           </table>
           <small class="text-muted">*Klik salah satu baris Pos di atas untuk melihat rincian mutasi khususnya.</small>
         </div>
@@ -1206,11 +1206,10 @@ function renderTabArusKas(el, parentContainer) {
       No: i + 1,
       Kode_Pos: rp.kode_pos,
       Nama_Pos: rp.nama_pos,
-      Tipe: rp.tipe,
       Jumlah_Transaksi: rp.jumlah_trx,
       Debit_Masuk: rp.debit,
       Kredit_Keluar: rp.kredit,
-      Selisih: rp.selisih
+      Saldo_Selisih: rp.selisih
     })));
     XLSX.utils.book_append_sheet(wb, wsRekap, 'Ringkasan_Per_Pos');
 
@@ -1241,7 +1240,7 @@ function renderTabArusKas(el, parentContainer) {
       <h5 style="margin:8px 0 6px 0;font-size:11pt;">A. Ringkasan Arus Kas per Pos Keuangan</h5>
       <table class="print-table" style="margin-bottom:16px;">
         <thead>
-          <tr><th>No</th><th>Kode</th><th>Nama Pos Keuangan</th><th>Tipe</th><th>Debit</th><th>Kredit</th><th>Selisih</th></tr>
+          <tr><th>No</th><th>Kode</th><th>Nama Pos Keuangan</th><th>Debit (Masuk)</th><th>Kredit (Keluar)</th><th>Saldo / Selisih</th></tr>
         </thead>
         <tbody>
           ${rekap_per_pos.map((rp, i) => `
@@ -1249,12 +1248,17 @@ function renderTabArusKas(el, parentContainer) {
               <td style="text-align:center;">${i + 1}</td>
               <td style="text-align:center;">${escapeHTML(rp.kode_pos)}</td>
               <td>${escapeHTML(rp.nama_pos)}</td>
-              <td style="text-align:center;">${escapeHTML(rp.tipe)}</td>
               <td style="text-align:right;">${rp.debit > 0 ? formatRupiah(rp.debit) : '-'}</td>
               <td style="text-align:right;">${rp.kredit > 0 ? formatRupiah(rp.kredit) : '-'}</td>
               <td style="text-align:right;">${formatRupiah(rp.selisih)}</td>
             </tr>
           `).join('')}
+          <tr>
+            <td colspan="3" style="text-align:right;font-weight:bold;">TOTAL SELURUH POS</td>
+            <td style="text-align:right;font-weight:bold;">${formatRupiah(sumPosDebit)}</td>
+            <td style="text-align:right;font-weight:bold;">${formatRupiah(sumPosKredit)}</td>
+            <td style="text-align:right;font-weight:bold;">${formatRupiah(sumPosSelisih)}</td>
+          </tr>
         </tbody>
       </table>
       <h5 style="margin:8px 0 6px 0;font-size:11pt;">B. Rincian Transaksi Buku Kas Umum</h5>
@@ -1306,7 +1310,7 @@ function renderTabPosKeuangan(el, parentContainer) {
     <div class="card card-emerald">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3">
-          <span class="small text-muted">Master Kode & Pos Penerimaan maupun Pengeluaran Anggaran</span>
+          <span class="small text-muted">Master Kode & Pos Keuangan Sekolah (dapat digunakan untuk pemasukan maupun pengeluaran)</span>
           ${akses.can_create ? `<button class="btn btn-emerald btn-sm" id="btnAddPos"><i class="bi bi-plus-lg me-1"></i>Tambah Pos Keuangan</button>` : ''}
         </div>
         <div class="table-responsive">
@@ -1315,18 +1319,16 @@ function renderTabPosKeuangan(el, parentContainer) {
               <tr>
                 <th>Kode Pos</th>
                 <th>Nama Pos Keuangan</th>
-                <th>Tipe</th>
                 <th class="text-end">Nominal Default</th>
                 <th>Status</th>
                 <th class="text-end">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              ${pos_list.length === 0 ? `<tr><td colspan="6" class="text-center text-muted py-4">Belum ada Pos Keuangan.</td></tr>` : pos_list.map(p => `
+              ${pos_list.length === 0 ? `<tr><td colspan="5" class="text-center text-muted py-4">Belum ada Pos Keuangan.</td></tr>` : pos_list.map(p => `
                 <tr>
                   <td><code>${escapeHTML(p.kode_pos)}</code></td>
                   <td class="fw-semibold">${escapeHTML(p.nama_pos)}<div class="small text-muted fw-normal">${escapeHTML(p.keterangan)}</div></td>
-                  <td><span class="badge ${p.tipe === 'PEMASUKAN' ? 'bg-success' : 'bg-danger'}">${escapeHTML(p.tipe)}</span></td>
                   <td class="text-end">${formatRupiah(p.nominal_default)}</td>
                   <td><span class="badge ${p.status_aktif === 'AKTIF' ? 'bg-success' : 'bg-secondary'}">${escapeHTML(p.status_aktif)}</span></td>
                   <td class="text-end text-nowrap">
@@ -1350,32 +1352,23 @@ function renderTabPosKeuangan(el, parentContainer) {
           <div class="row g-2 mb-2">
             <div class="col-5">
               <label class="form-label small fw-bold">Kode Pos *</label>
-              <input id="pos_kode" class="form-control" placeholder="SPP / BOS / ATK" value="${escapeHTML(editItem?.kode_pos || '')}">
+              <input id="pos_kode" class="form-control" placeholder="SPP / BOS / OSIS" value="${escapeHTML(editItem?.kode_pos || '')}">
             </div>
             <div class="col-7">
-              <label class="form-label small fw-bold">Tipe *</label>
-              <select id="pos_tipe" class="form-select">
-                <option value="PEMASUKAN" ${editItem?.tipe !== 'PENGELUARAN' ? 'selected' : ''}>PEMASUKAN</option>
-                <option value="PENGELUARAN" ${editItem?.tipe === 'PENGELUARAN' ? 'selected' : ''}>PENGELUARAN</option>
-              </select>
-            </div>
-          </div>
-          <div class="mb-2">
-            <label class="form-label small fw-bold">Nama Pos Keuangan *</label>
-            <input id="pos_nama" class="form-control" placeholder="Contoh: SPP Bulanan / Operasional ATK" value="${escapeHTML(editItem?.nama_pos || '')}">
-          </div>
-          <div class="row g-2 mb-2">
-            <div class="col-7">
-              <label class="form-label small fw-bold">Nominal Default (Rp)</label>
-              <input type="number" id="pos_nom" class="form-control" min="0" value="${escapeHTML(editItem?.nominal_default || '0')}">
-            </div>
-            <div class="col-5">
               <label class="form-label small fw-bold">Status</label>
               <select id="pos_status" class="form-select">
                 <option value="AKTIF" ${editItem?.status_aktif !== 'NONAKTIF' ? 'selected' : ''}>AKTIF</option>
                 <option value="NONAKTIF" ${editItem?.status_aktif === 'NONAKTIF' ? 'selected' : ''}>NONAKTIF</option>
               </select>
             </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Nama Pos Keuangan *</label>
+            <input id="pos_nama" class="form-control" placeholder="Contoh: Dana BOS / SPP Bulanan / Kegiatan OSIS" value="${escapeHTML(editItem?.nama_pos || '')}">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold">Nominal Default (Rp)</label>
+            <input type="number" id="pos_nom" class="form-control" min="0" value="${escapeHTML(editItem?.nominal_default || '0')}">
           </div>
           <div>
             <label class="form-label small fw-bold">Keterangan</label>
@@ -1389,7 +1382,6 @@ function renderTabPosKeuangan(el, parentContainer) {
       preConfirm: () => ({
         id_pos: editItem?.id_pos || '',
         kode_pos: document.getElementById('pos_kode').value.trim(),
-        tipe: document.getElementById('pos_tipe').value,
         nama_pos: document.getElementById('pos_nama').value.trim(),
         nominal_default: Number(document.getElementById('pos_nom').value || 0),
         status_aktif: document.getElementById('pos_status').value,
