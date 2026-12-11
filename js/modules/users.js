@@ -15,7 +15,9 @@ export async function renderManajemenUser(container) {
     return;
   }
 
-  const { users, roles } = res.data;
+  const isSuperAdmin = AuthState.user.role === 'SUPER_ADMIN';
+  const users = (res.data.users || []).filter(u => isSuperAdmin || u.role !== 'SUPER_ADMIN');
+  const roles = res.data.roles || [];
   const canCreate = hasPermission('manajemen_user', 'create');
   const canEdit = hasPermission('manajemen_user', 'edit');
   const canDelete = hasPermission('manajemen_user', 'delete');
@@ -43,7 +45,7 @@ export async function renderManajemenUser(container) {
             </tr>
           </thead>
           <tbody>
-            ${users.map(u => `
+            ${users.length === 0 ? `<tr><td colspan="6" class="text-center text-muted py-4">Belum ada data pengguna.</td></tr>` : users.map(u => `
               <tr>
                 <td class="fw-semibold">${escapeHTML(u.nama_lengkap)}</td>
                 <td><code>${escapeHTML(u.username)}</code></td>
@@ -63,7 +65,7 @@ export async function renderManajemenUser(container) {
   `;
 
   const openUserModal = (editUser = null) => {
-    const allowedRoles = AuthState.user.role === 'SUPER_ADMIN'
+    const allowedRoles = isSuperAdmin
       ? roles
       : roles.filter(r => r !== 'SUPER_ADMIN');
 
