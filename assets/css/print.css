@@ -1,28 +1,37 @@
-/* Layout Cetak A4 Profesional dengan Kop Surat Dinamis */
+/* Layout Cetak A4 & Amplop Kwitansi (21 cm x 11 cm) Profesional */
 #print-area {
   display: none;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 1.5cm;
+}
+
+@page envelope {
+  size: 21cm 11cm;
+  margin: 0mm;
+}
+
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 1.5cm 1.5cm 1.5cm 1.5cm;
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    height: auto !important;
   }
 
-  body * {
-    visibility: hidden !important;
-  }
-
-  #print-area,
-  #print-area * {
-    visibility: visible !important;
+  /* Sembunyikan seluruh UI aplikasi dan modal agar tidak memakan tinggi halaman (mencegah halaman 2 kosong) */
+  #app,
+  .swal2-container,
+  .modal,
+  .modal-backdrop {
+    display: none !important;
   }
 
   #print-area {
     display: block !important;
-    position: absolute;
-    left: 0;
-    top: 0;
+    position: static !important;
     width: 100%;
     background: #fff;
     color: #000;
@@ -30,7 +39,8 @@
     font-size: 11pt;
   }
 
-  .kop-surat {
+  /* Mode Cetak A4 Standar */
+  #print-area.print-a4 .kop-surat {
     display: flex;
     align-items: center;
     border-bottom: 3px double #000;
@@ -38,19 +48,21 @@
     margin-bottom: 14px;
   }
 
-  .kop-surat img {
+  #print-area.print-a4 .kop-surat img {
     width: 72px;
     height: 72px;
     object-fit: contain;
     margin-right: 14px;
   }
 
-  .kop-text {
+  #print-area.print-a4 .kop-text {
     flex: 1;
     text-align: center;
   }
 
-  .kop-text h4, .kop-text h3, .kop-text p {
+  #print-area.print-a4 .kop-text h4,
+  #print-area.print-a4 .kop-text h3,
+  #print-area.print-a4 .kop-text p {
     margin: 0;
     line-height: 1.25;
   }
@@ -61,25 +73,140 @@
     margin-top: 10px;
   }
 
-  .print-table th, .print-table td {
+  .print-table th,
+  .print-table td {
     border: 1px solid #000;
     padding: 5px 7px;
     font-size: 10pt;
   }
 
-  .ttd-blok {
+  #print-area.print-a4 .ttd-blok {
     margin-top: 32px;
     display: flex;
     justify-content: space-between;
     page-break-inside: avoid;
   }
 
-  .ttd-col {
+  #print-area.print-a4 .ttd-col {
     width: 42%;
     text-align: center;
   }
 
-  .ttd-space {
+  #print-area.print-a4 .ttd-space {
     height: 64px;
+  }
+
+  /* ==================== MODE CETAK KWITANSI AMPLOP 21 CM X 11 CM ==================== */
+  #print-area.print-envelope {
+    page: envelope;
+    width: 21cm;
+    height: 11cm;
+    padding: 0.45cm 0.75cm;
+    box-sizing: border-box;
+    overflow: hidden;
+    page-break-after: avoid;
+    page-break-inside: avoid;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 9pt;
+    line-height: 1.25;
+  }
+
+  .env-box {
+    width: 100%;
+    height: 100%;
+    border: 1.5px solid #064e3b;
+    padding: 0.3cm 0.45cm;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .env-kop {
+    display: flex;
+    align-items: center;
+    border-bottom: 2px double #064e3b;
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+
+  .env-kop img {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+    margin-right: 10px;
+  }
+
+  .env-kop-text {
+    flex: 1;
+    text-align: center;
+  }
+
+  .env-title-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #ecfdf5;
+    border-top: 1px solid #047857;
+    border-bottom: 1px solid #047857;
+    padding: 3px 8px;
+    margin-bottom: 5px;
+  }
+
+  .env-grid {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .env-col-left {
+    flex: 1.25;
+  }
+
+  .env-col-right {
+    flex: 0.95;
+    border: 1px solid #047857;
+    background: #f9fafb;
+    padding: 5px 8px;
+    border-radius: 4px;
+  }
+
+  .env-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+  }
+
+  .env-tbl td {
+    padding: 1.5px 2px;
+    vertical-align: top;
+  }
+
+  .env-nominal-bar {
+    margin-top: 5px;
+    padding: 4px 10px;
+    border: 1.5px solid #064e3b;
+    background: #fef3c7;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10pt;
+    font-weight: bold;
+  }
+
+  .env-ttd {
+    margin-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.5pt;
+  }
+
+  .env-ttd-col {
+    width: 42%;
+    text-align: center;
+  }
+
+  .env-ttd-space {
+    height: 28px;
   }
 }
