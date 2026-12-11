@@ -1,10 +1,12 @@
-const CACHE_NAME = 'sik-syahida-v11';
+const CACHE_NAME = 'sik-syahida-v12';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './assets/css/style.css',
   './assets/css/print.css',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
   './js/config.js',
   './js/api.js',
   './js/auth.js',
