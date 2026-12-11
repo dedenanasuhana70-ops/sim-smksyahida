@@ -1,5 +1,6 @@
 import { AuthState, hasPermission, loginUser, restoreSession, logoutUser } from './auth.js';
 import { escapeHTML } from './utils.js';
+import { renderDashboardHome } from './modules/dashboard.js';
 import { renderManajemenUser, renderRBACMatrix, renderProfilSaya } from './modules/users.js';
 import { renderMasterData } from './modules/master.js';
 import { renderPresensiGTK } from './modules/presensi.js';
@@ -75,23 +76,6 @@ function renderLoginView() {
   });
 }
 
-function renderDashboardHome(container) {
-  const u = AuthState.user;
-  const p = AuthState.profilSekolah;
-  container.innerHTML = `
-    <div class="card card-emerald bg-success text-white mb-4" style="background: linear-gradient(135deg,#064e3b,#047857) !important;">
-      <div class="card-body p-4">
-        <h4 class="fw-bold mb-1">Selamat Datang, ${escapeHTML(u.nama_lengkap)}</h4>
-        <p class="mb-0 opacity-75">Role Aktif: <strong>${escapeHTML(u.role)}</strong> | ${escapeHTML(p.nama_sekolah || 'SMK Syahida')} (TA ${escapeHTML(p.tahun_ajaran_aktif || '-')})</p>
-      </div>
-    </div>
-    <div class="alert alert-success border-0 shadow-sm">
-      <i class="bi bi-check-circle-fill me-2"></i>
-      <strong>Tahap 6 Aktif:</strong> Seluruh modul operasional (<strong>Administrasi Sekolah</strong> & <strong>Keuangan SIK SMK Syahida</strong> lengkap dengan alur persetujuan Kepala Sekolah) sudah siap digunakan.
-    </div>
-  `;
-}
-
 function navigateTo(menuKey) {
   const view = document.getElementById('viewContainer');
   document.querySelectorAll('#sidebarNav .nav-link').forEach(el => {
@@ -103,7 +87,7 @@ function navigateTo(menuKey) {
 
   switch (menuKey) {
     case 'dashboard':
-      renderDashboardHome(view);
+      renderDashboardHome(view, navigateTo);
       break;
     case 'presensi_gtk':
       renderPresensiGTK(view);
