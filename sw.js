@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sik-syahida-v7';
+const CACHE_NAME = 'sik-syahida-v8';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   './js/auth.js',
   './js/utils.js',
   './js/app.js',
+  './js/modules/dashboard.js',
   './js/modules/users.js',
   './js/modules/master.js',
   './js/modules/presensi.js',
