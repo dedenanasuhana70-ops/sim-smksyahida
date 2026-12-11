@@ -20,8 +20,8 @@ function destroyCharts() {
 export async function renderDashboardHome(container, navigateCallback) {
   destroyCharts();
   const u = AuthState.user;
-  const isBendahara = u?.role === 'BENDAHARA';
   const isSuperAdmin = u?.role === 'SUPER_ADMIN';
+  const isPosOnlyDashboard = u?.role === 'BENDAHARA' || u?.role === 'SUPER_ADMIN';
 
   container.innerHTML = `
     <div class="text-center py-5">
@@ -178,7 +178,7 @@ export async function renderDashboardHome(container, navigateCallback) {
         </div>
       </div>
 
-      ${isBendahara ? `
+      ${isPosOnlyDashboard ? `
         <div class="card card-emerald mb-3">
           <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
             <div>
@@ -197,8 +197,8 @@ export async function renderDashboardHome(container, navigateCallback) {
     `;
   }
 
-  // Bagian KPI Operasional Sejajar & Grafik (Disembunyikan khusus untuk Bendahara)
-  const operationalAndChartsHtml = !isBendahara ? `
+  // Bagian KPI Operasional Sejajar & Grafik (Disembunyikan untuk Bendahara & Super Admin)
+  const operationalAndChartsHtml = !isPosOnlyDashboard ? `
     <div class="row g-2 mb-3">
       <div class="col-6 col-md-4 col-xl-2">
         <div class="card card-emerald p-3 h-100 text-center">
@@ -353,8 +353,8 @@ export async function renderDashboardHome(container, navigateCallback) {
     });
   });
 
-  // Render Grafik hanya jika bukan role Bendahara
-  if (!isBendahara) {
+  // Render Grafik hanya jika bukan Bendahara & bukan Super Admin
+  if (!isPosOnlyDashboard) {
     const ctx1 = document.getElementById('chartPresensi7Hari');
     if (ctx1 && window.Chart) {
       chartPresensiObj = new Chart(ctx1, {
