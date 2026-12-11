@@ -23,6 +23,29 @@ const MENU_CONFIG = [
   { key: 'rbac', label: 'Hak Akses & Role', icon: 'bi-shield-lock-fill' }
 ];
 
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.querySelectorAll('.btn-install-pwa').forEach(btn => btn.classList.remove('d-none'));
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  document.querySelectorAll('.btn-install-pwa').forEach(btn => btn.classList.add('d-none'));
+});
+
+async function triggerPWAInstall() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const choice = await deferredInstallPrompt.userChoice;
+  if (choice?.outcome === 'accepted') {
+    deferredInstallPrompt = null;
+    document.querySelectorAll('.btn-install-pwa').forEach(btn => btn.classList.add('d-none'));
+  }
+}
+
 function registerPWA() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -58,10 +81,18 @@ function renderLoginView() {
               <i class="bi bi-box-arrow-in-right me-1"></i>MASUK APLIKASI
             </button>
           </form>
+
+          <button type="button" class="btn btn-outline-success w-100 mt-3 fw-semibold btn-install-pwa ${deferredInstallPrompt ? '' : 'd-none'}">
+            <i class="bi bi-phone-fill me-1"></i>Instal Aplikasi di HP
+          </button>
         </div>
       </div>
     </div>
   `;
+
+  document.querySelectorAll('.btn-install-pwa').forEach(btn => {
+    btn.addEventListener('click', triggerPWAInstall);
+  });
 
   document.getElementById('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -174,6 +205,9 @@ function renderAppShell() {
             <span class="fw-bold text-success d-none d-sm-inline">${escapeHTML(p.nama_sekolah || 'SMK Syahida')}</span>
           </div>
           <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-gold btn-sm fw-bold btn-install-pwa ${deferredInstallPrompt ? '' : 'd-none'}">
+              <i class="bi bi-download me-1"></i>Instal App
+            </button>
             <span class="badge badge-role">${escapeHTML(u.role)}</span>
             <span class="small fw-semibold d-none d-md-inline">${escapeHTML(u.nama_lengkap)}</span>
           </div>
@@ -183,6 +217,10 @@ function renderAppShell() {
       </div>
     </div>
   `;
+
+  document.querySelectorAll('.btn-install-pwa').forEach(btn => {
+    btn.addEventListener('click', triggerPWAInstall);
+  });
 
   document.getElementById('btnToggleSidebar').addEventListener('click', () => {
     document.getElementById('sidebar').classList.toggle('show');
