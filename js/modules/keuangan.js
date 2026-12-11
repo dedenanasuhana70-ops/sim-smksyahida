@@ -1,10 +1,19 @@
 import { apiCall } from '../api.js';
 import { AuthState, hasPermission } from '../auth.js';
-import { escapeHTML, formatRupiah, formatTanggalID, printDocumentA4 } from '../utils.js';
+import {
+  escapeHTML,
+  formatRupiah,
+  formatTanggalID,
+  formatPhoneWA,
+  openWhatsAppLink,
+  printDocumentA4,
+  printKwitansiEnvelope
+} from '../utils.js';
 
 let sikState = {
   today_date: '',
   tahun_ajaran_aktif: '2026/2027',
+  profil_sekolah: {},
   pos_list: [],
   tagihan_list: [],
   pemasukan_list: [],
@@ -30,6 +39,117 @@ function formatBulanLabel(ym) {
   ];
   const idx = parseInt(m, 10) - 1;
   return `${bulanNama[idx] || m} ${y}`;
+}
+
+function buildPesanWAPembayaran(trx) {
+  const sekolah = AuthState.profilSekolah?.nama_sekolah || 'SMK Syahida';
+  const namaOrtu = trx.nama_ortu && trx.nama_ortu !== '-' ? trx.nama_ortu : 'Bapak/Ibu Orang Tua/Wali';
+  const namaSiswa = trx.nama_siswa
+    ? `${trx.nama_siswa}${trx.kelas ? ' (' + trx.kelas + ')' : ''}`
+    : trx.nama_pembayar;
+
+  const lines = [
+    `Assalamu'alaikum Wr. Wb.`,
+    `Yth. *${namaOrtu}*,`,
+    ``,
+    `Kami menginformasikan bahwa pembayaran administrasi pendidikan putra/putri Bapak/Ibu di *${sekolah}* telah kami terima dengan rincian sebagai berikut:`,
+    ``,
+    `• *No. Kwitansi:* ${trx.no_kwitansi}`,
+    `• *Tanggal Bayar:* ${formatTanggalID(trx.tanggal)}`,
+    `• *Nama Siswa:* ${namaSiswa}`,
+    `• *Jenis Pembayaran:* ${trx.nama_pos}`,
+    `• *Metode Bayar:* ${trx.metode}`,
+    `• *Nominal Dibayar:* *${formatRupiah(trx.nominal)}*`
+  ];
+
+  if (Number(trx.nominal_tagihan || 0) > 0) {
+    lines.push(
+      ``,
+      `*Rincian Status Tagihan:*`,
+      `• Total Tagihan: ${formatRupiah(trx.nominal_tagihan)}`,
+      `• Total Sudah Terbayar: ${formatRupiah(trx.terbayar_tagihan)}`,
+      `• Sisa Tagihan: *${formatRupiah(trx.sisa_tagihan)}*`,
+      `• Status: *${trx.status_tagihan || (Number(trx.sisa_tagihan) <= 0 ? 'LUNAS' : 'CICILAN')}*`
+    );
+  }
+
+  lines.push(
+    ``,
+    `Terima kasih atas perhatian dan kerja sama Bapak/Ibu.`,
+    `Wassalamu'alaikum Wr. Wb.`,
+    `_Bendahara ${sekolah}_`
+  );
+
+  return lines.join('\n');
+}
+
+function buildPesanWATagihan(tgh) {
+  const sekolah = AuthState.profilSekolah?.nama_sekolah || 'SMK Syahida';
+  const namaOrtu = tgh.nama_ortu && tgh.nama_ortu !== '-' ? tgh.nama_ortu : 'Bapak/Ibu Orang Tua/Wali';
+
+  if (Number(tgh.terbayar || 0) > 0) {
+    return [
+      `Assalamu'alaikum Wr. Wb.`,
+      `Yth. *${namaOrtu}*,`,
+      ``,
+      `Berikut kami sampaikan informasi status pembayaran & tagihan putra/putri Bapak/Ibu di *${sekolah}*:`,
+      ``,
+      `• *Nama Siswa:* ${tgh.nama_siswa} (${tgh.kelas})`,
+      `• *NIS:* ${tgh.nis}`,
+      `• *Jenis Tagihan:* ${tgh.nama_pos} (${tgh.periode})`,
+      `• *Total Tagihan:* ${formatRupiah(tgh.nominal_tagihan)}`,
+      `• *Sudah Dibayar:* *${formatRupiah(tgh.terbayar)}*`,
+      `• *Sisa Tagihan:* *${formatRupiah(tgh.sisa_tagihan)}*`,
+      `• *Status:* *${tgh.status}*`,
+      ``,
+      `Terima kasih atas perhatian dan kerja sama Bapak/Ibu.`,
+      `Wassalamu'alaikum Wr. Wb.`,
+      `_Bendahara ${sekolah}_`
+    ].join('\n');
+  }
+
+  return [
+    `Assalamu'alaikum Wr. Wb.`,
+    `Yth. *${namaOrtu}*,`,
+    ``,
+    `Menginformasikan rincian tagihan administrasi sekolah putra/putri Bapak/Ibu di *${sekolah}*:`,
+    ``,
+    `• *Nama Siswa:* ${tgh.nama_siswa} (${tgh.kelas})`,
+    `• *NIS:* ${tgh.nis}`,
+    `• *Jenis Tagihan:* ${tgh.nama_pos} (${tgh.periode})`,
+    `• *Nominal Tagihan:* *${formatRupiah(tgh.nominal_tagihan)}*`,
+    `• *Status:* ${tgh.status}`,
+    ``,
+    `Pembayaran dapat dilakukan melalui Bendahara ${sekolah}. Terima kasih.`,
+    `Wassalamu'alaikum Wr. Wb.`,
+    `_Bendahara ${sekolah}_`
+  ].join('\n');
+}
+
+async function kirimWAPesanOrtu(rawPhone, namaOrtu, messageText) {
+  const validPhone = formatPhoneWA(rawPhone);
+  if (validPhone) {
+    openWhatsAppLink(validPhone, messageText);
+    return;
+  }
+
+  const { value: inputHp, isConfirmed } = await Swal.fire({
+    title: 'Nomor WhatsApp Orang Tua',
+    input: 'tel',
+    inputLabel: `Nomor HP untuk ${namaOrtu || 'Orang Tua/Wali'} belum tersimpan di Master Siswa. Masukkan nomor WA tujuan:`,
+    inputPlaceholder: 'Contoh: 081234567890',
+    showCancelButton: true,
+    confirmButtonText: '<i class="bi bi-whatsapp me-1"></i>Kirim via WhatsApp',
+    confirmButtonColor: '#16a34a',
+    inputValidator: val => {
+      if (!formatPhoneWA(val)) return 'Masukkan nomor WhatsApp yang valid (minimal 9 digit angka).';
+      return null;
+    }
+  });
+
+  if (isConfirmed && inputHp) {
+    openWhatsAppLink(inputHp, messageText);
+  }
 }
 
 function compressReceiptImage(file) {
@@ -73,6 +193,10 @@ export async function renderKeuanganSIK(container) {
   }
 
   sikState = res.data;
+  if (res.data.profil_sekolah) {
+    AuthState.profilSekolah = res.data.profil_sekolah;
+  }
+
   const r = sikState.ringkasan;
   const pendingCount = sikState.pengeluaran_list.filter(x => x.status_approval === 'Menunggu Persetujuan').length;
 
@@ -196,7 +320,7 @@ function renderTabPemasukan(el, parentContainer) {
               <tr>
                 <th>No. Kwitansi & Tgl</th>
                 <th>Sumber & Pembayar</th>
-                <th>Pos Keuangan</th>
+                <th>Pos & Status Tagihan</th>
                 <th>Metode</th>
                 <th class="text-end">Nominal</th>
                 <th class="text-end">Aksi</th>
@@ -226,31 +350,51 @@ function renderTabPemasukan(el, parentContainer) {
       return;
     }
 
-    tbody.innerHTML = list.map(p => `
-      <tr>
-        <td class="text-nowrap">
-          <code class="fw-bold">${escapeHTML(p.no_kwitansi)}</code>
-          <div class="small text-muted">${escapeHTML(p.tanggal)}</div>
-        </td>
-        <td>
-          <span class="badge badge-role me-1">${escapeHTML(p.sumber)}</span>
-          <span class="fw-semibold">${escapeHTML(p.nama_pembayar)}</span>
-          <div class="small text-muted">${escapeHTML(p.keterangan)}</div>
-        </td>
-        <td>${escapeHTML(p.nama_pos)}</td>
-        <td><span class="badge bg-light text-dark border">${escapeHTML(p.metode)}</span></td>
-        <td class="text-end fw-bold text-success text-nowrap">${formatRupiah(p.nominal)}</td>
-        <td class="text-end text-nowrap">
-          <button class="btn btn-sm btn-outline-primary me-1 btn-kwitansi" data-id="${p.id_transaksi}" title="Cetak Kwitansi"><i class="bi bi-receipt"></i></button>
-          ${akses.can_delete ? `<button class="btn btn-sm btn-outline-danger btn-del-msk" data-id="${p.id_transaksi}" data-kwt="${escapeHTML(p.no_kwitansi)}"><i class="bi bi-trash"></i></button>` : ''}
-        </td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = list.map(p => {
+      const hasTgh = Number(p.nominal_tagihan || 0) > 0;
+      const statusBadge = hasTgh
+        ? `<span class="badge ${p.status_tagihan === 'Lunas' ? 'bg-success' : 'bg-warning text-dark'} ms-1">${escapeHTML(p.status_tagihan)} (Sisa: ${formatRupiah(p.sisa_tagihan)})</span>`
+        : '';
+
+      return `
+        <tr>
+          <td class="text-nowrap">
+            <code class="fw-bold">${escapeHTML(p.no_kwitansi)}</code>
+            <div class="small text-muted">${escapeHTML(p.tanggal)}</div>
+          </td>
+          <td>
+            <span class="badge badge-role me-1">${escapeHTML(p.sumber)}</span>
+            <span class="fw-semibold">${escapeHTML(p.nama_pembayar)}</span>
+            <div class="small text-muted">${escapeHTML(p.keterangan)}</div>
+          </td>
+          <td>
+            <div>${escapeHTML(p.nama_pos)}</div>
+            ${statusBadge}
+          </td>
+          <td><span class="badge bg-light text-dark border">${escapeHTML(p.metode)}</span></td>
+          <td class="text-end fw-bold text-success text-nowrap">${formatRupiah(p.nominal)}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-primary me-1 btn-kwitansi" data-id="${p.id_transaksi}" title="Cetak Kwitansi Amplop (21x11 cm)"><i class="bi bi-printer-fill"></i></button>
+            ${p.sumber === 'SISWA' ? `<button class="btn btn-sm btn-success me-1 btn-wa-ortu" data-id="${p.id_transaksi}" title="Kirim Berita Telah Bayar ke Orang Tua via WA"><i class="bi bi-whatsapp"></i></button>` : ''}
+            ${akses.can_delete ? `<button class="btn btn-sm btn-outline-danger btn-del-msk" data-id="${p.id_transaksi}" data-kwt="${escapeHTML(p.no_kwitansi)}" title="Batalkan Transaksi"><i class="bi bi-trash"></i></button>` : ''}
+          </td>
+        </tr>
+      `;
+    }).join('');
 
     tbody.querySelectorAll('.btn-kwitansi').forEach(btn => {
       btn.addEventListener('click', () => {
         const trx = pemasukan_list.find(x => x.id_transaksi === btn.dataset.id);
-        if (trx) printKwitansiPemasukan(trx);
+        if (trx) printKwitansiEnvelope(trx);
+      });
+    });
+
+    tbody.querySelectorAll('.btn-wa-ortu').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const trx = pemasukan_list.find(x => x.id_transaksi === btn.dataset.id);
+        if (trx) {
+          kirimWAPesanOrtu(trx.no_hp_ortu, trx.nama_ortu, buildPesanWAPembayaran(trx));
+        }
       });
     });
 
@@ -292,7 +436,9 @@ function renderTabPemasukan(el, parentContainer) {
       Pembayar: p.nama_pembayar,
       Pos_Keuangan: p.nama_pos,
       Metode: p.metode,
-      Nominal: p.nominal,
+      Nominal_Bayar: p.nominal,
+      Sisa_Tagihan: p.sisa_tagihan,
+      Status_Tagihan: p.status_tagihan || '-',
       Keterangan: p.keterangan,
       Petugas: p.dicatat_oleh
     }));
@@ -458,46 +604,46 @@ function openPemasukanModal(preselectedTagihan, parentContainer) {
     if (res.isConfirmed) {
       const save = await apiCall('save_pemasukan', res.value, true);
       if (save?.success) {
-        Swal.fire('Berhasil', save.message, 'success');
+        const savedTrx = save.data?.transaksi;
+        if (savedTrx) {
+          const isSiswa = savedTrx.sumber === 'SISWA';
+          await Swal.fire({
+            icon: 'success',
+            title: 'Pembayaran Tersimpan!',
+            html: `
+              <p class="small mb-3">${escapeHTML(save.message)}</p>
+              <div class="d-grid gap-2">
+                <button type="button" id="btnQuickPrintKwt" class="btn btn-emerald">
+                  <i class="bi bi-printer-fill me-1"></i>Cetak Kwitansi Amplop (21 × 11 cm)
+                </button>
+                ${isSiswa ? `
+                  <button type="button" id="btnQuickSendWA" class="btn btn-success">
+                    <i class="bi bi-whatsapp me-1"></i>Kirim Berita Telah Bayar ke Orang Tua via WA
+                  </button>
+                ` : ''}
+              </div>
+            `,
+            showConfirmButton: true,
+            confirmButtonText: 'Selesai',
+            confirmButtonColor: '#6b7280',
+            didOpen: () => {
+              document.getElementById('btnQuickPrintKwt')?.addEventListener('click', () => {
+                printKwitansiEnvelope(savedTrx);
+              });
+              document.getElementById('btnQuickSendWA')?.addEventListener('click', () => {
+                kirimWAPesanOrtu(savedTrx.no_hp_ortu, savedTrx.nama_ortu, buildPesanWAPembayaran(savedTrx));
+              });
+            }
+          });
+        } else {
+          await Swal.fire('Berhasil', save.message, 'success');
+        }
         renderKeuanganSIK(parentContainer);
       } else {
         Swal.fire('Gagal', save?.message || 'Error', 'error');
       }
     }
   });
-}
-
-function printKwitansiPemasukan(trx) {
-  const html = `
-    <div style="border:2px solid #000;padding:16px;margin-top:8px;">
-      <table style="width:100%;border-collapse:collapse;font-size:11pt;">
-        <tr>
-          <td style="width:28%;padding:4px 0;"><strong>No. Kwitansi</strong></td>
-          <td>: ${escapeHTML(trx.no_kwitansi)}</td>
-        </tr>
-        <tr>
-          <td style="padding:4px 0;"><strong>Tanggal Bayar</strong></td>
-          <td>: ${formatTanggalID(trx.tanggal)}</td>
-        </tr>
-        <tr>
-          <td style="padding:4px 0;"><strong>Telah Diterima Dari</strong></td>
-          <td>: ${escapeHTML(trx.nama_pembayar)}</td>
-        </tr>
-        <tr>
-          <td style="padding:4px 0;"><strong>Untuk Pembayaran</strong></td>
-          <td>: ${escapeHTML(trx.nama_pos)} (${escapeHTML(trx.keterangan)})</td>
-        </tr>
-        <tr>
-          <td style="padding:4px 0;"><strong>Metode Pembayaran</strong></td>
-          <td>: ${escapeHTML(trx.metode)}</td>
-        </tr>
-      </table>
-      <div style="margin-top:14px;padding:10px 14px;border:1px solid #000;background:#f3f4f6;font-size:13pt;font-weight:bold;">
-        JUMLAH UANG: ${formatRupiah(trx.nominal)}
-      </div>
-    </div>
-  `;
-  printDocumentA4('BUKTI PEMBAYARAN / KWITANSI RESMI', html, 'Penyetor / Pembayar,', 'Bendahara / Penerima');
 }
 
 // ==================== TAB 2: PENGELUARAN & APPROVAL KEPALA SEKOLAH ====================
@@ -757,7 +903,7 @@ function renderTabPengeluaran(el, parentContainer) {
   });
 }
 
-// ==================== TAB 3: TAGIHAN SISWA (MASSAL & EDIT KERINGANAN) ====================
+// ==================== TAB 3: TAGIHAN SISWA (MASSAL, EDIT KERINGANAN & WA ORTU) ====================
 
 function renderTabTagihan(el, parentContainer) {
   const { tagihan_list, kelas_list, pos_list, siswa_list, tahun_ajaran_aktif, akses } = sikState;
@@ -842,6 +988,7 @@ function renderTabTagihan(el, parentContainer) {
           <td><span class="badge ${badgeSt}">${escapeHTML(t.status)}</span></td>
           <td class="text-end text-nowrap">
             ${akses.can_create && t.status !== 'Lunas' ? `<button class="btn btn-sm btn-emerald me-1 btn-bayar-tgh" data-id="${t.id_tagihan}" title="Bayar Tagihan"><i class="bi bi-cash"></i> Bayar</button>` : ''}
+            <button class="btn btn-sm btn-success me-1 btn-wa-tgh" data-id="${t.id_tagihan}" title="${t.terbayar > 0 ? 'Kirim Berita Telah Bayar / Status ke Ortu via WA' : 'Kirim Info Tagihan ke Ortu via WA'}"><i class="bi bi-whatsapp"></i></button>
             ${akses.can_edit ? `<button class="btn btn-sm btn-outline-success me-1 btn-edit-tgh" data-id="${t.id_tagihan}" title="Edit Nominal / Keringanan Siswa"><i class="bi bi-pencil"></i></button>` : ''}
             ${akses.can_delete && t.terbayar === 0 ? `<button class="btn btn-sm btn-outline-danger btn-del-tgh" data-id="${t.id_tagihan}" title="Hapus Tagihan"><i class="bi bi-trash"></i></button>` : ''}
           </td>
@@ -853,6 +1000,15 @@ function renderTabTagihan(el, parentContainer) {
       btn.addEventListener('click', () => {
         const item = tagihan_list.find(x => x.id_tagihan === btn.dataset.id);
         if (item) openPemasukanModal(item, parentContainer);
+      });
+    });
+
+    tbody.querySelectorAll('.btn-wa-tgh').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = tagihan_list.find(x => x.id_tagihan === btn.dataset.id);
+        if (item) {
+          kirimWAPesanOrtu(item.no_hp_ortu, item.nama_ortu, buildPesanWATagihan(item));
+        }
       });
     });
 
