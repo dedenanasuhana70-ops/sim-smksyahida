@@ -21,6 +21,7 @@ export async function renderDashboardHome(container, navigateCallback) {
   destroyCharts();
   const u = AuthState.user;
   const isBendahara = u?.role === 'BENDAHARA';
+  const isSuperAdmin = u?.role === 'SUPER_ADMIN';
 
   container.innerHTML = `
     <div class="text-center py-5">
@@ -37,7 +38,8 @@ export async function renderDashboardHome(container, navigateCallback) {
 
   const data = res.data;
   const { kpi, charts, keuangan, permissions_flag, user_today_presensi, profil_sekolah, today_date } = data;
-  currentLogsList = data.recent_logs || [];
+  const canShowAudit = isSuperAdmin && Boolean(permissions_flag.can_view_audit);
+  currentLogsList = canShowAudit ? (data.recent_logs || []) : [];
 
   // Status Presensi Pribadi Hari Ini
   let presensiUserBadge = `<span class="badge bg-warning text-dark">Belum Absen Masuk</span>`;
@@ -302,7 +304,7 @@ export async function renderDashboardHome(container, navigateCallback) {
     ${keuanganSectionHtml}
     ${operationalAndChartsHtml}
 
-    ${permissions_flag.can_view_audit ? `
+    ${canShowAudit ? `
       <div class="card card-emerald">
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
           <span class="fw-bold text-success"><i class="bi bi-shield-check me-2"></i>Audit Log Aktivitas Sistem</span>
@@ -318,7 +320,7 @@ export async function renderDashboardHome(container, navigateCallback) {
               <option value="PIKET">PIKET</option>
               <option value="KESISWAAN">KESISWAAN</option>
               <option value="ADMINISTRASI">ADMINISTRASI</option>
-              ${permissions_flag.can_view_keuangan ? `<option value="KEUANGAN">KEUANGAN</option>` : ''}
+              <option value="KEUANGAN">KEUANGAN</option>
             </select>
             <button class="btn btn-outline-success btn-sm" id="btnExportAudit"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
             <button class="btn btn-outline-dark btn-sm" id="btnPrintAudit"><i class="bi bi-printer me-1"></i>Cetak A4</button>
@@ -436,8 +438,8 @@ export async function renderDashboardHome(container, navigateCallback) {
     }
   }
 
-  // Render & Interaksi Audit Log
-  if (permissions_flag.can_view_audit) {
+  // Render & Interaksi Audit Log (Khusus Super Admin)
+  if (canShowAudit) {
     const renderLogsTable = logs => {
       const tbody = document.getElementById('tbodyAuditLogs');
       if (!tbody) return;
@@ -502,7 +504,7 @@ export async function renderDashboardHome(container, navigateCallback) {
           <tbody>${rowsHtml}</tbody>
         </table>
       `;
-      printDocumentA4('LAPORAN JEJAK AKTIVITAS SISTEM (AUDIT LOG)', table, 'Mengetahui,\nKepala Sekolah', 'Super Admin / Administrator');
+      printDocumentA4('LAPORAN JEJAK AKTIVITAS SISTEM (AUDIT LOG)', table, 'Mengetahui,\nKepala Sekolah', 'Super Admin');
     });
   }
 }
