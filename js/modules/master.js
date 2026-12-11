@@ -40,7 +40,6 @@ function compressLogoToDataURL(file) {
           return canvas.toDataURL(mime, quality);
         };
 
-        // Prioritaskan PNG agar latar transparan logo tetap terjaga & muat di sel Google Sheets
         let dataUrl = tryEncode(180, 'image/png');
         if (dataUrl.length > 45000) {
           dataUrl = tryEncode(140, 'image/png');
@@ -56,6 +55,57 @@ function compressLogoToDataURL(file) {
       img.src = evt.target.result;
     };
     reader.readAsDataURL(file);
+  });
+}
+
+function generateAndDownloadPWAIcons(logoSrc) {
+  return new Promise((resolve, reject) => {
+    if (!logoSrc) {
+      reject(new Error('Unggah logo sekolah terlebih dahulu sebelum membuat ikon PWA.'));
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onerror = () => reject(new Error('Gagal memuat gambar logo untuk konversi ikon.'));
+    img.onload = () => {
+      const sizes = [
+        { size: 192, filename: 'icon-192.png' },
+        { size: 512, filename: 'icon-512.png' }
+      ];
+
+      sizes.forEach((item, idx) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = item.size;
+        canvas.height = item.size;
+        const ctx = canvas.getContext('2d');
+
+        // Latar putih bersih dengan sudut rapi agar ikon tidak terpotong di Android (maskable)
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, item.size, item.size);
+
+        const padding = Math.round(item.size * 0.12);
+        const avail = item.size - padding * 2;
+        const scale = Math.min(avail / img.width, avail / img.height);
+        const drawW = Math.round(img.width * scale);
+        const drawH = Math.round(img.height * scale);
+        const offsetX = Math.round((item.size - drawW) / 2);
+        const offsetY = Math.round((item.size - drawH) / 2);
+
+        ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+        setTimeout(() => {
+          const link = document.createElement('a');
+          link.download = item.filename;
+          link.href = canvas.toDataURL('image/png');
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }, idx * 400);
+      });
+
+      resolve();
+    };
+    img.src = logoSrc;
   });
 }
 
@@ -163,7 +213,7 @@ function renderTabProfil(el, parentContainer) {
             <div class="col-md-7">
               <label class="form-label small fw-bold">Logo Sekolah (Unggah File PNG / JPG / WebP)</label>
               <div class="d-flex align-items-center gap-3 p-2 border rounded bg-light">
-                <div id="logoPreviewBox" class="d-flex align-items-center justify-content-center bg-white border rounded" style="width:64px;height:64px;flex-shrink:0;overflow:hidden;">
+                <div id="logoPreviewBox" class="d-flex align-items-center justify-content-center bg-white border rounded" style="width:68px;height:68px;flex-shrink:0;overflow:hidden;">
                   ${currentLogo
                     ? `<img src="${escapeHTML(currentLogo)}" alt="Logo Sekolah" style="max-width:100%;max-height:100%;object-fit:contain;">`
                     : `<i class="bi bi-image text-muted fs-3"></i>`}
@@ -172,8 +222,10 @@ function renderTabProfil(el, parentContainer) {
                   <input type="hidden" name="logo_url" id="inpLogoData" value="${escapeHTML(currentLogo)}">
                   ${canEdit ? `
                     <input type="file" class="form-control form-control-sm mb-1" id="inpLogoFile" accept="image/png,image/jpeg,image/webp">
-                    <div class="d-flex justify-content-between align-items-center">
-                      <small class="text-muted" style="font-size:11px;">Otomatis dioptimalkan untuk Kop Surat A4.</small>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-1">
+                      <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 ${!currentLogo ? 'd-none' : ''}" id="btnDownloadPWAIcons">
+                        <i class="bi bi-phone me-1"></i>Unduh Ikon PWA (192 & 512 px)
+                      </button>
                       <button type="button" class="btn btn-link btn-sm text-danger p-0 text-decoration-none ${!currentLogo ? 'd-none' : ''}" id="btnClearLogo">
                         <i class="bi bi-trash me-1"></i>Hapus Logo
                       </button>
@@ -256,8 +308,23 @@ function renderTabProfil(el, parentContainer) {
       document.getElementById('logoPreviewBox').innerHTML =
         `<img src="${dataUrl}" alt="Logo Sekolah" style="max-width:100%;max-height:100%;object-fit:contain;">`;
       document.getElementById('btnClearLogo')?.classList.remove('d-none');
+      document.getElementById('btnDownloadPWAIcons')?.classList.remove('d-none');
     } catch (err) {
       Swal.fire('Gagal Memproses Gambar', err.message, 'error');
+    }
+  });
+
+  document.getElementById('btnDownloadPWAIcons')?.addEventListener('click', async () => {
+    const logoVal = document.getElementById('inpLogoData')?.value;
+    try {
+      await generateAndDownloadPWAIcons(logoVal);
+      Swal.fire(
+        '2 File Ikon Diunduh',
+        'File "icon-192.png" dan "icon-512.png" telah diunduh. Unggah kedua file tersebut ke folder "assets/icons/" di repository GitHub Anda.',
+        'success'
+      );
+    } catch (err) {
+      Swal.fire('Gagal', err.message, 'error');
     }
   });
 
@@ -267,6 +334,7 @@ function renderTabProfil(el, parentContainer) {
     if (fileInp) fileInp.value = '';
     document.getElementById('logoPreviewBox').innerHTML = `<i class="bi bi-image text-muted fs-3"></i>`;
     document.getElementById('btnClearLogo')?.classList.add('d-none');
+    document.getElementById('btnDownloadPWAIcons')?.classList.add('d-none');
   });
 
   document.getElementById('btnGetGPS')?.addEventListener('click', () => {
