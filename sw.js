@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sik-syahida-v8';
+const CACHE_NAME = 'sik-syahida-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
